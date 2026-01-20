@@ -9,7 +9,7 @@
     <script src="https://www.youtube.com/iframe_api"></script>
     <style>
       :root{
-        --bg:#0b1220; --bg2:#0d132a; --card:rgba(16,23,42,.7); --text:#e5e7eb;
+        --bg:#0b1220; --bg2:#0d132a; --card:rgba(16,23,42,.85); --text:#e5e7eb;
         --muted:#9ca3af; --border:rgba(255,255,255,.08); --accent1:#22d3ee;
         --accent2:#8b5cf6; --shadow:0 10px 30px rgba(0,0,0,.35); --gold:#fbbf24;
         --whatsapp-green: #25D366; --admin-blue: #3b82f6; --danger-red: #ef4444;
@@ -17,62 +17,133 @@
         --accent-red: #f43f5e;
         --accent-red-dark: #be123c;
       }
-      *{box-sizing:border-box}
-      html,body{height:100%}
-      body{
+      
+      /* ALLEEN DARK THEME - Geoptimaliseerd tegen crashes */
+      body {
         margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial,sans-serif;
         color:var(--text); -webkit-tap-highlight-color: transparent; display: flex;
         flex-direction: column; overflow: hidden;
-        background: radial-gradient(1200px 800px at 100% -10%, rgba(34,211,238,.15), transparent 55%),
-                    radial-gradient(900px 700px at -20% 20%, rgba(139,92,246,.15), transparent 50%),
-                    linear-gradient(180deg, var(--bg), var(--bg2));
-        transition: background .5s ease-out;
+        /* Iets simpelere achtergrond om crashes te voorkomen */
+        background: linear-gradient(180deg, var(--bg), var(--bg2));
       }
+
+      .dropdown-item, .custom-option { color: var(--text); background-color: var(--bg2); }
+      .dropdown-item:hover, .custom-option:hover { background-color: rgba(255,255,255,0.05); }
+
+      #menu-overlay {
+          position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 15; 
+          background: rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+      }
+      #menu-overlay.visible { opacity: 1; pointer-events: auto; }
+      
+      #approval-overlay { 
+          position: fixed; inset: 0; z-index: 10000; 
+          background: rgba(0,0,0,0.9); /* Donkerder gemaakt voor stabiliteit */
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          padding: 15px; opacity: 0; transition: opacity 0.3s; pointer-events: none; 
+      } 
+      #approval-overlay.visible { opacity: 1; pointer-events: auto; }
+      
+      #approval-box, #player-installer-box { 
+          background: var(--bg2); border: 1px solid var(--border); 
+          border-radius: 12px; padding: 15px;
+          text-align: center; width: 100%; max-width: 340px; 
+          box-shadow: var(--shadow); box-sizing: border-box; margin-bottom: 10px;
+      }
+      #player-installer-box h2 { font-size: 16px; margin-top: 0; margin-bottom: 5px; color: var(--gold); }
+      #player-installer-box .instructions { color: var(--muted); margin-bottom: 10px; font-size: 12px; line-height: 1.3; }
+      .player-install-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; padding-right: 5px; }
+      .player-install-list::-webkit-scrollbar { width: 4px; }
+      .player-install-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+      .player-install-item { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border-radius: 8px; padding: 8px 10px; border: 1px solid var(--border); }
+      .player-install-item .player-name { font-weight: 600; font-size: 13px; text-align: left; display: block; }
+      .player-install-item small { font-size: 10px; color: var(--muted); }
+      .player-install-item .install-btn { background: linear-gradient(135deg, var(--accent1), var(--accent2)); color: #fff; border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+      .player-install-item .install-btn.apk { background: linear-gradient(135deg, var(--whatsapp-green), #1caa53); }
+      .player-install-item .status-icon { font-size: 16px; margin: 0 5px; color: var(--success-green); transform: scale(0); transition: transform 0.3s; }
+      .player-install-item .status-icon.installed { transform: scale(1); }
+      
+      .id-container { margin-bottom: 10px; word-break: break-all; }
+      .id-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+      #device-id-display { font-family: monospace; font-size: 14px; color: var(--accent1); letter-spacing: 1px; }
+      #approval-box .actions { display: flex; gap: 8px; justify-content: center; }
+      #approval-box .actions button, #approval-box .actions a {
+          background: var(--border); border: none; padding: 8px 12px; border-radius: 6px; font-size: 12px;
+          cursor: pointer; display: flex; align-items: center; gap: 5px;
+          text-decoration: none; transition: background 0.2s; color: var(--text);
+      }
+      #approval-box .actions button:hover, #approval-box .actions a:hover { background: rgba(150,150,150,0.15); }
+      #approval-box .actions svg { width: 16px; height: 16px; }
+
+      .modal .box.shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+      @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+
+      #pinpadGate .box { max-width: 280px; padding: 20px; }
+      #pinpadGate h3 { font-size: 18px; text-align: center; margin: 0 0 15px; }
+      
+      /* --- VEILIGE TRANSPARANTIE (GEEN BLUR OM CRASH TE VOORKOMEN) --- */
+      .pinpad-display {
+          width: 100%; height: 50px; 
+          background: rgba(0, 0, 0, 0.2); /* ZEER DOORZICHTIG */
+          border: 1px solid var(--border); border-radius: 10px;
+          margin-bottom: 20px; color: var(--text);
+          font-size: 32px; font-family: monospace; letter-spacing: 4px;
+          overflow: hidden; display: flex; align-items: center; justify-content: center;
+      }
+      
+      .pinpad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+      
+      .pinpad-btn {
+          aspect-ratio: 1 / 1; 
+          background: rgba(255, 255, 255, 0.05); /* BIJNA DOORZICHTIGE KNOPPEN */
+          border: 1px solid var(--border); border-radius: 50%;
+          font-size: 24px; font-weight: 500; color: var(--text);
+          display: flex; align-items: center; justify-content: center;
+          transition: background 0.2s;
+      }
+      .pinpad-btn:active { background: rgba(255,255,255,0.2); }
+      .pinpad-btn svg { width: 28px; height: 28px; }
+      .pinpad-socials { display: flex; justify-content: center; align-items: center; gap: 50px; margin-top: 25px; }
+      .social-btn { color: var(--muted); text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; }
+      .social-btn svg { width: 32px; height: 32px; }
+      .social-btn.whatsapp-ico { color: #25D366; }
+      .social-btn.mail-ico { color: #3b82f6; }
+      
+      *{box-sizing:border-box}
+      html,body{height:100%}
       a{color:inherit;text-decoration:none}
       button{color:inherit; background:none; border:none; padding:0; font:inherit; cursor:pointer;}
       .hidden{display:none !important}
-      #approval-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
-      #approval-overlay.visible { opacity: 1; pointer-events: auto; }
-      #approval-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 24px; text-align: center; width: 100%; max-width: 340px; box-shadow: var(--shadow); transform: scale(0.95); transition: transform 0.3s; }
-      #approval-overlay.visible #approval-box { transform: scale(1); }
-      #approval-box h2 { font-size: 22px; margin-top: 0; margin-bottom: 8px; background: -webkit-linear-gradient(135deg, var(--accent1), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-      #approval-box .instructions { color: var(--muted); margin-bottom: 24px; font-size: 14px; line-height: 1.5; }
-      .id-container { background: var(--bg); border-radius: 10px; padding: 16px; margin-bottom: 24px; border: 1px solid var(--border); }
-      .id-container .id-label { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 1px; margin-bottom: 8px; display: block; }
-      #device-id-display { font-family: monospace; font-size: 18px; color: var(--gold); word-break: break-all; transition: color 0.3s ease; }
-      #device-id-display.copied { color: var(--success-green) !important; }
-      #approval-box .actions { display: flex; flex-direction: column; gap: 12px; }
-      #copy-id-btn { display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, var(--accent1), var(--accent2)); border-radius: 10px; color: var(--bg); padding: 14px; font-weight: 700; font-size: 16px; transition: all .2s; }
-      #copy-id-btn:active { transform: scale(0.95); }
-      #whatsapp-id-btn { display: flex; align-items: center; justify-content: center; background: var(--whatsapp-green); border-radius: 50%; width: 60px; height: 60px; color: white; box-shadow: 0 4px 12px rgba(37, 211, 102, 0.4); transition: transform .2s; margin: 10px auto 0; }
-      #whatsapp-id-btn svg { width: 32px; height: 32px; }
-      #whatsapp-id-btn:active { transform: scale(0.9); }
       
       #mainApp{display:flex;flex-direction:column;height:100vh}
-      header{ position:sticky;top:0;z-index:20;background:linear-gradient(180deg, rgba(11,18,32,.95), rgba(11,18,32,.78)); backdrop-filter:saturate(1.2) blur(6px);border-bottom:1px solid var(--border);padding:8px 10px 6px;flex-shrink:0; display: flex; flex-direction: column;}
+      header{ position:sticky;top:0;z-index:20; border-bottom:1px solid var(--border);padding:8px 10px 6px;flex-shrink:0; display: flex; flex-direction: column; background: var(--bg2);}
       .header-top{display:flex;align-items:center;justify-content:space-between}
       .digital-clock{font-family:'Courier New',Courier,monospace;font-size:18px;font-weight:700;color:var(--accent1);letter-spacing:2px;text-shadow:0 0 5px rgba(34,211,238,.5)}
       .hamburger{ background:rgba(17,24,39,.85);border:1px solid var(--border);border-radius:9px; padding:8px;cursor:pointer;font-size:16px;display:flex;align-items:center; justify-content:center;width:32px;height:32px }
-      .dropdown-menu{ position:absolute;top:48px;background:rgba(15,23,42,.98);backdrop-filter:blur(8px); border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow); padding:8px;min-width:200px;max-width:280px;opacity:0;visibility:hidden; transform:translateY(-10px);transition:all .2s ease;z-index:1000; max-height:70vh;overflow-y:auto }
+      .dropdown-menu{ position:absolute;top:48px; border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow); padding:8px;min-width:200px;max-width:280px;opacity:0;visibility:hidden; transform:translateY(-10px);transition:all .2s ease;z-index:1000; max-height:70vh;overflow-y:auto; background: var(--bg2); }
       #mainDropdownMenu{left:10px}
-      #adminActionsMenu{right:10px;left:auto;min-width:180px}
       .dropdown-menu.open{opacity:1;visibility:visible;transform:translateY(0)}
-      .dropdown-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:13px;transition:background .15s ease;cursor:pointer}
-      .dropdown-item:hover{background:rgba(255,255,255,.05)}
       .dropdown-divider{height:1px;background:var(--border);margin:6px 0}
       .action-button{ display:flex;align-items:center;gap:10px;padding:10px 12px; background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#0b1220; border-radius:8px;font-size:13px;font-weight:600;transition:all .15s ease;cursor:pointer }
       .action-button.gold{background:linear-gradient(135deg,var(--gold),#f59e0b)}
       .action-button.danger{ background:linear-gradient(135deg,var(--danger-red),#dc2626); color:#fff; }
       .controls{display:flex;gap:6px;margin-top:6px}
-      input[type=search],input[type=text],input[type=password]{flex:1;background:rgba(15,23,42,.85);border:1px solid var(--border);border-radius:9px;padding:8px 10px;color:var(--text);outline:none;font-size:12px}
+      input[type=search],input[type=text],input[type=password]{flex:1;background:rgba(17,24,39,.85);border:1px solid var(--border);border-radius:9px;padding:8px 10px;color:var(--text);outline:none;font-size:12px}
       .btn{background:rgba(17,24,39,.85);border:1px solid var(--border);border-radius:9px;padding:7px 9px;font-size:12px;cursor:pointer}
       .cats{display:flex;gap:6px;overflow:auto;padding-top:6px}
       .cats::-webkit-scrollbar{display:none}
-      .chip{ border:1px solid var(--border);background:rgba(17,24,39,.85);color:var(--text); padding:6px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px; opacity:.97;cursor:pointer }
+      .chip{ border:1px solid var(--border);background:rgba(17,24,39,.85);color:var(--text); padding:6px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px; opacity:.97;cursor:pointer; text-decoration: none; display: inline-flex; align-items: center; }
       .chip.active{background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#061018;border-color:transparent;font-weight:700}
       main{padding:12px 10px 0;flex-grow:1;overflow-y:auto}
-      #channelGrid{display:grid;grid-template-columns:repeat(auto-fill, minmax(96px, 1fr));gap:8px;padding-bottom:70px}
-      #channelGrid.is-youtube-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+      
+      @keyframes fadeInGrid {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+      }
+      #channelGrid.animated-grid { animation: fadeInGrid 0.6s ease-out; }
+      #channelGrid{display:grid;grid-template-columns:repeat(auto-fill, minmax(96px, 1fr));gap:8px;padding-bottom:70px;}
+      #channelGrid.is-youtube-grid { display: flex; flex-direction: column; }
+      
       .card{ position:relative;border-radius:10px;overflow:hidden;background:var(--card); border:1px solid var(--border);box-shadow:0 3px 10px rgba(0,0,0,.2); width:100%;transition:all .2s ease }
       .card:active{transform:scale(.985)}
       .card::before{ content:"";position:absolute;inset:-1px;border-radius:10px;padding:1px; background:linear-gradient(135deg, rgba(34,211,238,.45), rgba(139,92,246,.45)); -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.4 }
@@ -80,7 +151,7 @@
       .card.is-playing::before { opacity: 1; animation: spin 4s linear infinite; background: linear-gradient(135deg, var(--accent-red-dark), var(--accent-red)); }
       @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
       .card.is-favorite::after{ content:"⭐"; position:absolute; top:3px; right:3px; font-size:11px; z-index:2; filter:drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
-      .thumb{position:relative;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;background:radial-gradient(400px 220px at 20% 0%, rgba(34,211,238,.12), transparent 50%), radial-gradient(400px 220px at 80% 100%, rgba(139,92,246,.12), transparent 50%), #0f172a}
+      .thumb{position:relative;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;background:var(--bg2)}
       .thumb img{max-width:75%;max-height:75%;object-fit:contain;filter:drop-shadow(0 3px 10px rgba(0,0,0,.28))}
       .locked::after{content:"🔒 18+ vergrendeld";position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-weight:800;letter-spacing:.2px;font-size:11px}
       .info{padding:6px 7px 8px}
@@ -91,6 +162,7 @@
       .card.is-youtube .info { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, rgba(0,0,0,0.85), transparent); padding: 12px 8px 8px; z-index: 3; }
       .card.is-youtube .title { color: #fff; -webkit-line-clamp: 1; min-height: auto; font-size: 13px; }
       .card.is-youtube::before { display: none; }
+      
       #subCategoryNav { padding: 0 0 8px 0; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
       .special-subcat-chip { background: rgba(244, 63, 94, 0.15); border-color: var(--accent-red); color: var(--accent-red); font-weight: 600; }
       .special-subcat-chip.active { background: linear-gradient(135deg, var(--accent-red), var(--accent-red-dark)); color: #fff; border-color: transparent; font-weight: 700; box-shadow: 0 0 10px rgba(244, 63, 94, 0.5); }
@@ -101,13 +173,34 @@
       #sporVideoSection { background: rgba(59, 130, 246, 0.1); border: 1px solid var(--admin-blue); }
       #adultVideoSection a, #filmVideoSection a, #sporVideoSection a { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; text-decoration: none; color: var(--text); transition: all 0.3s; }
       #adultVideoSection a:hover, #filmVideoSection a:hover, #sporVideoSection a:hover { transform: translateX(5px); }
+      
       .sheet{position:fixed;inset:0;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s ease}
       .sheet.open{opacity:1;pointer-events:auto}
-      .sheet .backdrop{position:absolute;inset:0;background: #000;} 
-      .panel{ position:absolute;left:50%;top:50%;transform:translate(-50%, calc(-50% + 100vh)); width:calc(100% - 32px);max-width:500px;background:rgba(15,23,42,.98); border-radius:14px;border:1px solid var(--border);padding:10px 12px 12px; transition:transform .22s ease, width .22s ease, height .22s ease;box-shadow:0 16px 40px rgba(0,0,0,.45) }
+      .sheet .backdrop{position:absolute;inset:0;background: #000;}
+      
+      /* --- HIER IS DE FIX VOOR CRASHES & TRANSPARANTIE --- */
+      /* GEEN backdrop-filter meer (dit veroorzaakte de crash) */
+      /* WEL extreem lage opacity voor transparantie */
+      
+      .panel, .modal .box { 
+          position:absolute; left:14px; right:14px; top:50%; transform:translateY(-50%);
+          /* 50% ZWART = TRANSPARANT */
+          background: rgba(0, 0, 0, 0.5) !important; 
+          border: 1px solid rgba(255,255,255,0.25); 
+          border-radius:14px; padding:12px;
+          box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+          max-width:400px; margin-left:auto; margin-right:auto; max-height:90vh; overflow-y:auto; 
+      }
+      
+      /* PANEL SPECIFIEK */
+      .panel { 
+          left:50%; transform:translate(-50%, calc(-50% + 100vh)); width:calc(100% - 32px); max-width:500px; padding:10px 12px 12px;
+      }
+      
       .sheet.open .panel{transform:translate(-50%,-50%)}
       .handle{width:40px;height:4px;border-radius:999px;margin:0 auto 6px;background:rgba(255,255,255,.18)}
       .sheet h3{margin:4px 0 8px;font-size:13px}
+
       #streamList{margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
       .stream-choice{ background:rgba(17,24,39,.85);border:1px solid var(--border); border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer; transition:all .2s }
       .stream-choice.active{ background:rgba(244, 63, 94, 0.15); border-color:var(--accent-red); box-shadow:0 0 8px rgba(244, 63, 94, 0.3); font-weight:700 }
@@ -120,196 +213,111 @@
       .favorite-btn{ position:absolute; top:8px; left:8px; background:rgba(15,15,15,.75); border:2px solid rgba(255,255,255,.2); border-radius:50%; width:36px; height:36px; display:flex; align-items:center; justify-content:center; font-size:16px; cursor:pointer; z-index:5; transition:all .3s ease; box-shadow:0 3px 8px rgba(0,0,0,.5); }
       .favorite-btn.is-favorite{ color: #0b1220; background:linear-gradient(135deg, #fbbf24, #f59e0b); border-color:#fbbf24; filter:none; box-shadow:0 0 15px rgba(251,191,36,.6); }
       .player-list{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
-      .player{ display:flex;flex-direction:column;align-items:center;gap:3px;background:#111827; border:1px solid var(--border);border-radius:8px;padding:6px 4px;cursor:pointer; width:calc(20% - 4px);min-width:50px; text-decoration: none; }
+      .player{ display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--bg2); border:1px solid var(--border);border-radius:8px;padding:6px 4px;cursor:pointer; width:calc(20% - 4px);min-width:50px; text-decoration: none; }
       .player .emo{font-size:14px}
       .player .pname{font-size:9px}
       footer{display: none !important;}
       .modal{position:fixed;inset:0;z-index:35;opacity:0;pointer-events:none;transition:opacity .2s ease;-webkit-overflow-scrolling:touch}
       .modal.open{opacity:1;pointer-events:auto}
       .modal .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6)}
-      .modal .box{ position:absolute;left:14px;right:14px;top:50%;transform:translateY(-50%); background:#0f172a;border:1px solid var(--border);border-radius:12px; padding:12px;box-shadow:var(--shadow);max-width:400px;margin-left:auto;margin-right:auto; max-height:90vh;overflow-y:auto }
+      
       .modal .box h3{margin:0 0 6px;font-size:15px}
       .modal .box p{font-size:12px;color:var(--muted);margin:0 0 8px}
       .modal .box .inputs{margin:12px 0;display:flex;flex-direction:column;gap:8px}
       .modal .box .actions{display:flex;gap:6px}
-      #updatedHtmlContent { width: 100%; height: 40vh; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: monospace; font-size: 11px; border-radius: 8px; margin-top: 8px; }
-      .suggestion-list { display: flex; gap: 10px; margin-top: 10px; justify-content: center; }
-      .suggestion-btn { background: var(--bg2); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: background .2s; }
-      .suggestion-btn:hover { background: var(--accent1); color: var(--bg); }
       
-      /* --- START RADIO SPELER STIJLEN (AANGEPAST) --- */
-      #radioPlayerContainer{
-        position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
-        background: rgba(11,18,32,.92); backdrop-filter: saturate(1.2) blur(6px);
-        border-top: 1px solid var(--border); padding: 10px 12px;
-        display: flex; align-items: center; gap: 12px;
-        transition: transform .3s ease;
-      }
+      /* OOK HIERONDER: RADIO PLAYER DONKER & TRANSPARANT */
+      #radioPlayerContainer{ position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; border-top: 1px solid var(--border); padding: 10px 12px; display: flex; align-items: center; gap: 12px; transition: transform .3s ease; background: rgba(17,24,39,.75); }
       #radioPlayerContainer.hidden { transform: translateY(100%); }
-      #radioPlayPauseBtn {
-        font-size: 24px; width: 40px; height: 40px; flex-shrink: 0;
-        display: flex; align-items: center; justify-content: center;
-        /* Match de gele/oranje stijl uit de foto */
-        background: #f97316; /* Oranje tint */
-        border-radius: 8px;
-        color: var(--bg);
-      }
+      #radioPlayPauseBtn { font-size: 24px; width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #f97316; border-radius: 8px; color: var(--bg); }
       .radio-info { flex-grow: 1; display: flex; flex-direction: column; gap: 4px; overflow: visible; }
-      .radio-info .now-playing-label {
-        font-size: 9px; text-transform: uppercase; color: var(--muted);
-        letter-spacing: 0.5px;
-      }
+      .radio-info .now-playing-label { font-size: 9px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.5px; }
       #radioStationSelect { display: none; }
-      
       .radio-select-container { position: relative; width: 100%; }
-      
-      #customRadioSelect {
-        background: var(--bg); border: 1px solid var(--border); color: var(--text);
-        border-radius: 6px; padding: 5px 8px; font-size: 13px; width: 100%;
-        cursor: pointer; user-select: none;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        position: relative; padding-right: 25px; /* Meer ruimte voor de driehoek */
-      }
-      #customRadioSelect::after {
-        content: '▼'; /* Duidelijkere driehoek */
-        font-size: 10px; 
-        position: absolute; right: 10px; top: 50%;
-        transform: translateY(-50%); 
-        color: var(--gold); /* GELE kleur, zoals gevraagd */
-      }
-      #customRadioOptions {
-        position: absolute; bottom: calc(100% + 6px); left: 0; 
-        /* BREEDTE AANPASSING: Zorgt dat de lijst breder is dan de select box */
-        min-width: 150%; 
-        max-width: 300px; 
-        z-index: 100;
-        background: rgba(15,23,42,.98); backdrop-filter: blur(8px);
-        border: 1px solid var(--border); border-radius: 12px;
-        box-shadow: var(--shadow); padding: 8px;
-        max-height: 250px; overflow-y: auto;
-        opacity: 0; visibility: hidden; transform: translateY(10px);
-        transition: all .2s ease;
-      }
-      #customRadioOptions.open {
-        opacity: 1; visibility: visible; transform: translateY(0);
-      }
-      
-      .custom-option {
-        display: block; padding: 10px 12px; border-radius: 8px;
-        font-size: 14px; 
-        transition: background .15s ease; cursor: pointer;
-        white-space: normal; /* Verwijderd nowrap en text-overflow om volledige namen te tonen */
-        overflow: hidden; 
-        text-overflow: ellipsis; 
-        color: var(--text);
-      }
-      .custom-option:hover { background: rgba(255,255,255,.05); }
+      #customRadioSelect { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 8px; font-size: 13px; width: 100%; cursor: pointer; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; padding-right: 25px; }
+      #customRadioSelect::after { content: '▼'; font-size: 10px; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--gold); }
+      #customRadioOptions { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 150%; max-width: 300px; z-index: 100; border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 8px; max-height: 250px; overflow-y: auto; opacity: 0; visibility: hidden; transform: translateY(10px); transition: all .2s ease; background: var(--bg2); }
+      #customRadioOptions.open { opacity: 1; visibility: visible; transform: translateY(0); }
       .custom-option.active { background: var(--accent1); color: var(--bg); font-weight: 700; }
-      
       .radio-volume { display: flex; align-items: center; gap: 8px; }
       .radio-volume span { font-size: 18px; }
-      #radioVolumeSlider {
-        -webkit-appearance: none; appearance: none;
-        width: 80px; height: 5px; background: rgba(255,255,255,0.1);
-        outline: none; border-radius: 5px;
-      }
-      #radioVolumeSlider::-webkit-slider-thumb {
-        -webkit-appearance: none; appearance: none;
-        width: 15px; height: 15px; background: var(--accent1);
-        cursor: pointer; border-radius: 50%;
-      }
-      #radioVolumeSlider::-moz-range-thumb {
-        width: 15px; height: 15px; background: var(--accent1);
-        cursor: pointer; border-radius: 50%; border: none;
-      }
-      /* --- EINDE RADIO SPELER STIJLEN --- */
+      #radioVolumeSlider { -webkit-appearance: none; appearance: none; width: 80px; height: 5px; background: rgba(255,255,255,0.1); outline: none; border-radius: 5px; }
+      #radioVolumeSlider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; background: var(--accent1); cursor: pointer; border-radius: 50%; }
+      #radioVolumeSlider::-moz-range-thumb { width: 15px; height: 15px; background: var(--accent1); cursor: pointer; border-radius: 50%; border: none; }
       
-      @media (max-width: 991px) and (orientation: landscape) {
-        /* FIX voor landschap: Header-top met menu's blijft ZICHTBAAR */
-        body:not(.film-mode-active) .header-top { 
-            display: flex !important; /* Zorgt dat de hamburger/klok zichtbaar is */
-        }
-        /* FIX: Zoekbalk/Controls en Radio Player worden nog steeds verborgen, zoals gewenst */
-        body:not(.film-mode-active) .controls,
-        body:not(.film-mode-active) #radioPlayerContainer { 
-            display: none !important; 
-        }
-        
-        /* Zorg dat de header wrapper zichtbaar blijft voor de categorieën */
-        body:not(.film-mode-active) header { 
-            display: flex !important; 
-            flex-direction: column; 
-            padding: 8px 10px 6px; 
-            height: auto; 
-        }
+      .landscape-only-btn { display: none; }
 
-        /* Zorg dat main content de resterende ruimte opvult */
-        body:not(.film-mode-active) main { 
-            padding: 12px 10px 0; 
-            flex-grow: 1;
-            overflow-y: auto;
-            height: auto;
-        }
-
-        /* Zorg ervoor dat sub-categorieën ook getoond worden indien nodig */
-        body:not(.film-mode-active) #subCategoryNav { 
-            display: flex !important; 
-        }
+      .player-badge {
+        position: absolute; bottom: 5px; right: 5px; font-size: 14px;
+        background: rgba(0,0,0,0.6); border-radius: 4px; padding: 2px 4px; z-index: 5;
+        animation: player-blink 1.5s infinite; border: 1px solid rgba(255,255,255,0.3);
+      }
+      @keyframes player-blink { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1); } }
+      
+      .modal-player-badge {
+        font-size: 14px; background: rgba(0,0,0,0.4); border-radius: 4px; padding: 1px 4px; margin-left: 8px;
+        vertical-align: middle; animation: player-blink 1.5s infinite; border: 1px solid rgba(255,255,255,0.2); display: inline-block;
+      }
+      
+      @media (orientation: landscape) {
+        .header-top, .controls, #radioPlayerContainer { display: none !important; }
+        .cats { align-items: center; }
+        .landscape-only-btn { display: flex; }
+        header { display: flex !important; flex-direction: column; padding: 8px 10px 6px; height: auto; }
+        main { padding: 12px 10px 0; flex-grow: 1; overflow-y: auto; height: auto; }
+        #subCategoryNav { display: flex !important; }
         
-        /* Speler Fullscreen Fix */
         .sheet.open { background: #000 !important; width: 100vw; height: 100vh; position: fixed; top: 0; left: 0; z-index: 9999; }
         .sheet.open .panel { top: 0; left: 0; width: 100vw; height: 100vh; max-width: none; transform: none; border-radius: 0; padding: 0; background: #000; }
-        .sheet.open .handle, .sheet.open .player-list, .sheet.open h3 { display: none; }
+        .sheet.open .handle, .sheet.open h3, .sheet.open .player-list { display: none; }
         .sheet.open .video-container { width: 100%; height: 100%; margin-bottom: 0; border-radius: 0; }
       }
     </style>
 </head>
-<body class="app-container">
+<body class="app-container dark-theme">
 
+    <!-- OVERLAY VOOR HAMBURGER MENU -->
+    <div id="menu-overlay"></div>
+    <!-- GOEDKEURINGSSCHERM -->
     <div id="approval-overlay" class="hidden">
+      <div id="player-installer-box">
+          <h2>Gerekli Playerler</h2>
+          <p class="instructions">Beklerken  oynatıcıları yükleyin.</p>
+          <ul class="player-install-list">
+              <li class="player-install-item"><div><span class="player-name">Wuffy Player</span></div><span class="status-icon" data-status-for="wuffy">✓</span><a href="https://www.dropbox.com/scl/fi/4flw0lrkt1sumts8dr83i/Wuffy-Player.apk?rlkey=7rkbvejkwt4jhvlti2l0yrf4o&st=c63lqpt5&dl=1" target="_blank" class="install-btn apk" data-player="wuffy">APK'yı indir</a></li>
+              <li class="player-install-item"><span class="player-name">VLC Player</span><span class="status-icon" data-status-for="vlc">✓</span><a href="https://www.dropbox.com/scl/fi/csabpjp9a6oxxrzarvfy3/VLC.apk?rlkey=bv76835331lzr96flmbz0zc0r&st=gkjzgmpv&dl=1" target="_blank" class="install-btn apk" data-player="vlc">APK'yı indir</a></li>
+              <li class="player-install-item"><span class="player-name">Km Player</span><span class="status-icon" data-status-for="Km">✓</span><a href="https://www.dropbox.com/scl/fi/qckrmm8wsstcx4egj2iuc/KMPlayer.apk?rlkey=qzswql6jiwyjjhpun9etrut69&st=yjdq8vs6&dl=1" target="_blank" class="install-btn apk" data-player="vlc">APK'yı indir</a></li>
+              <li class="player-install-item"><span class="player-name">Mx Player</span><span class="status-icon" data-status-for="vlc">✓</span><a href="https://www.dropbox.com/scl/fi/wbjtjosbtjqnqoqwukhee/MX-Player.apk?rlkey=g27cpu0m8h7dbok7j5w484p9g&st=l36zremv&dl=1" target="_blank" class="install-btn apk" data-player="vlc">APK'yı indir</a></li>
+              <li class="player-install-item"><span class="player-name">OPlayer</span><span class="status-icon" data-status-for="OPlayer">✓</span><a href="https://www.dropbox.com/scl/fi/y7ocng4eq8sc4rslkbhqj/OPlayer.apk?rlkey=q9cc4wvffatq3yh0fiw9psnn2&st=u19gf2lv&dl=1" target="_blank" class="install-btn apk" data-player="Oplayer">APK'yı indir</a></li>
+              <li class="player-install-item"><span class="player-name">Just Player</span><span class="status-icon" data-status-for="just">✓</span><a href="https://www.dropbox.com/scl/fi/y0dvft1vgqxooh812ue4c/Just-Player.apk?rlkey=318gvaq8r2m6qyaggme7i285w&st=npgw1bsj&dl=1" target="_blank" class="install-btn apk" data-player="Just">APK'yı indir</a></li>
+          </ul>
+      </div>
       <div id="approval-box">
-          <h2>Erişim Gerekiyor</h2>
-          <p class="instructions">Bu cihazın onaylanması gerekiyor. Program Kimliğinini kopyalayın Forum da Kullandiginiz isim ve Forum üzerinden gönderin. (sinetech.tr KAPALIDIR UYELIK )</p>
-          <div class="id-container">
-            <span class="id-label">Cihaz Kimliğiniz</span>
-            <span id="device-id-display"></span>
-          </div>
+          <div class="id-container"><span class="id-label">Cihaz Kimliğiniz (ID)</span><span id="device-id-display">Laden...</span></div>
           <div class="actions">
-            <button id="copy-id-btn"><span class="icon">📋</span><span class="text">Kimliği kopyala</span></button>
-            <a id="whatsapp-id-btn" href="#" target="_blank">
-                <svg fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"></path></svg>
-            </a>
+            <button id="copy-id-btn"><span class="icon">📋</span><span class="text">Kopyala Gönder</span></button>
+            <a id="whatsapp-id-btn" href="#" target="_blank" style="background: #25D366; color: white;"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"></path></svg>WhatsApp</a>
           </div>
       </div>
     </div>
-
+    
     <div id="mainApp" class="hidden">
       <header>
         <div class="header-top">
           <div class="brand"><button id="hamburgerBtn" class="hamburger">☰</button></div>
           <div id="digitalClock" class="digital-clock"></div>
-          <div class="header-actions"><button id="adminMenuBtn" class="hamburger" title="Yönetici Seçenekleri">⋮</button></div>
+          <!-- ADMIN KNOP WEGGEHAALD -->
+          <div class="header-actions"></div> 
         </div>
         <div id="mainDropdownMenu" class="dropdown-menu">
           <div class="action-button gold" id="goToFavorites"><span class="icon">⭐</span><span>Favorilere Git</span></div>
           <div class="dropdown-divider"></div>
-          <div class="action-button danger" id="testPageBtn"><span class="icon">🔧</span><span>Turis'e Ait</span></div>
-          <div class="dropdown-divider"></div>
           <div class="dropdown-item" id="clearFavorites"><span class="icon">🗑️</span><span>Favorileri temizle</span></div>
           <div class="dropdown-divider"></div>
+          <a href="https://turis-tv.github.io/Pixxel-Players-Download/" target="_blank" class="dropdown-item"><span class="icon">▶️</span><span>Playerleri indir</span></a>
           <a href="https://www.youtube.com/watch?v=FahlRE8G2mM" target="_blank" class="dropdown-item"><span class="icon">🔴</span><span>Youtube Reklamsiz</span></a>
-          <a href="https://play.google.com/store/apps/details?id=org.videolan.vlc" target="_blank" class="dropdown-item"><span class="icon">🦊</span><span>VLC</span></a>
-          <a href="https://drive.google.com/file/d/1BtoFqahQgvpl2l7nj5xIjzvSyRL_RX2d/view?usp=drive_link" target="_blank" class="dropdown-item"><span class="icon">🐺</span><span>Wuffy</span></a>
-          <a href="https://play.google.com/store/apps/details?id=com.kmplayer" target="_blank" class="dropdown-item"><span class="icon">📽️</span><span>KMPlayer</span></a>
-          <a href="https://play.google.com/store/apps/details?id=com.mxtech.videoplayer.ad" target="_blank" class="dropdown-item"><span class="icon">🎬</span><span>MX Player</span></a>
-
-          <a href="https://play.google.com/store/apps/details?id=com.brouken.player" target="_blank" class="dropdown-item"><span class="icon">▶️</span><span>Just Player</span></a>
-
-          <a href="https://drive.google.com/file/d/1K0GesHSvL3d2M8yigNNx1M6ZurdPOFRM/view?usp=drive_link" target="_blank" class="dropdown-item"><span class="icon">🅾️</span><span>OPlayer</span></a>
         </div>
-        <div id="adminActionsMenu" class="dropdown-menu">
-             <div class="dropdown-item" id="btnAddDevice"><span class="icon">➕</span><span>Cihaz ekle</span></div>
-        </div>
+        
         <div class="controls">
           <input id="search" type="search" placeholder="Kanal veya kategorie ara..." autocomplete="off">
           <button id="btnAdultLock" class="btn" title="18+ kilitleme/kilidi açma"></button>
@@ -318,248 +326,202 @@
       </header>
       <main>
         <div id="subCategoryNav" class="cats hidden"></div>
-        <div id="sporVideoSection">
-            <a href="https://turis-tv.github.io/2026-Appcreator/Saray/index.html" target="_blank"><span style="font-size: 24px;">⚽</span><span style="font-weight: 600;">Canlı Maçlar için Tıkla</span></a>
-        </div>
-        <div id="filmVideoSection">
-          <a href="https://turis-tv.github.io/2026-Appcreator/Films/index.html" target="_blank"><span style="font-size: 24px;">🎬</span><span style="font-weight: 600;">Filmler izle - Tikla</span></a>
-        </div>
-        <div id="adultVideoSection">
-          <a href="https://merhmet.github.io/XXX.io/xxx/indexx.html" target="_blank"><span style="font-size: 24px;">🔞</span><span style="font-weight: 600;">18+ Premium Web-Siteleri - Tikla</span></a>
-        </div>
+        <div id="sporVideoSection"><a href="https://turis-tv.github.io/2026-Appcreator/Saray/index.html" target="_blank"><span style="font-size: 24px;">⚽</span><span style="font-weight: 600;">Canlı Maçlar için Tıkla</span></a></div>
+        <div id="filmVideoSection"><a href="https://turis-tv.github.io/2026-Appcreator/Films/index.html" target="_blank"><span style="font-size: 24px;">🎬</span><span style="font-weight: 600;">Filmler izle - Tikla</span></a></div>
+        <div id="adultVideoSection"><a href="https://merhmet.github.io/XXX.io/xxx/indexx.html" target="_blank"><span style="font-size: 24px;">🔞</span><span style="font-weight: 600;">18+ Premium Web-Siteleri - Tikla</span></a></div>
         <div id="channelGrid"></div>
       </main>
       <footer id="mainFooter">Bir kanalı harici een oynatıcıda açmak için kanala dokunun.</footer>
     </div>
-
     <div id="chooser" class="sheet" aria-hidden="true">
       <div class="backdrop" data-close></div>
       <div class="panel">
         <div class="handle"></div><h3 id="chooserTitle"></h3><div id="streamList" class="hidden"></div>
         <div class="video-container" id="videoContainer"></div>
         <div class="player-list">
-          <a class="player" id="btnVLC"><div class="emo">🦊</div><div class="pname">VLC</div></a>
-          <a class="player" id="btnWuffy"><div class="emo">🐺</div><div class="pname">Wuffy</div></a>
-          <a class="player" id="btnKMPlayer"><div class="emo">📽️</div><div class="pname">KM</div></a>
-          <a class="player" id="btnMX"><div class="emo">🎬</div><div class="pname">MX</div></a>
-          <a class="player" id="btnOPlayer"><div class="emo">🅾️</div><div class="pname">OPlayer</div></a>
+          <a class="player" id="btnVLC" onclick="closeChooser()"><div class="emo">🦊</div><div class="pname">VLC</div></a>
+          <a class="player" id="btnWuffy" onclick="closeChooser()"><div class="emo">🐺</div><div class="pname">Wuffy</div></a>
+          <a class="player" id="btnKMPlayer" onclick="closeChooser()"><div class="emo">📽️</div><div class="pname">KM</div></a>
+          <a class="player" id="btnMX" onclick="closeChooser()"><div class="emo">🎬</div><div class="pname">MX</div></a>
+          <a class="player" id="btnOPlayer" onclick="closeChooser()"><div class="emo">🅾️</div><div class="pname">OPlayer</div></a>
         </div>
       </div>
     </div>
-
-    <div id="adultGate" class="modal"><div class="backdrop" data-close></div><div class="box"><h3>🔞 18+ yaş için</h3><p>Bu içeriği görüntülemek için şifreyi girin.</p><div class="inputs"><input type="password" id="pw1" placeholder="Şifre"></div><div class="actions"><button class="btn" data-close>İptal</button><button class="btn" id="btnUnlockAdult" style="background:linear-gradient(135deg,var(--accent1),var(--accent2));border:none;font-weight:600">Kilidi aç</button></div></div></div>
-    <div id="turisAitGate" class="modal"><div class="backdrop" data-close></div><div class="box"><h3>🔧 Turis'e Ait</h3><p>Devam etmek için lütfen şifrenizi giriniz.</p><div class="inputs"><input type="password" id="pwTurisAit" placeholder="Şifre"></div><div class="actions"><button class="btn" data-close>İptal</button><button class="btn" id="btnUnlockTurisAit" style="background:linear-gradient(135deg,var(--accent1),var(--accent2));border:none;font-weight:600">Aç</button></div></div></div>
-    <div id="adminToolGate" class="modal"><div class="backdrop" data-close></div><div class="box"><h3>🔐 Yönetici Aracı</h3><p>Cihaz eklemek için şifreyi girin.</p><div class="inputs"><input type="password" id="adminToolPw" placeholder="Yönetici Şifresi"></div><div class="actions"><button class="btn" data-close>İptal etmek</button><button class="btn" id="btnUnlockAdminTool" style="background:linear-gradient(135deg,var(--accent1),var(--accent2));border:none;font-weight:600">Kilidi aç</button></div></div></div>
-    <div id="addDeviceModal" class="modal"><div class="backdrop" data-close></div><div class="box"><h3>➕ Cihaz ekle</h3><p>Voer de ID en een herkenbare naam in.</p><div class="inputs"><input type="text" id="newDeviceId" placeholder="Apparaat ID (bv. turis-xxxxxx)"><input type="text" id="newDeviceName" placeholder="Naam (bv. Mehmet's Telefoon)"></div><div class="actions"><button class="btn" data-close>İptal etmek</button><button class="btn" id="btnConfirmAddDevice" style="background:linear-gradient(135deg,var(--accent1),var(--accent2));border:none;font-weight:600">Toon JSON</button></div></div></div>
-    <div id="updatedHtmlModal" class="modal"><div class="backdrop" data-close></div><div class="box" style="max-width: 90vw;"><h3>✅ Bijgewerkte JSON voor GitHub</h3><p>Kopieer deze JSON data en vervang de inhoud van uw <code>approved_devices.json</code> bestand op GitHub.</p><textarea id="updatedHtmlContent" readonly></textarea><div class="actions" style="margin-top:12px;"><button class="btn" id="btnSelectAllHtml" style="background:linear-gradient(135deg,var(--accent1),var(--accent2));border:none;font-weight:600">Tümünü Seç</button><button class="btn" data-close>Kapat</button></div></div></div>
+    <div id="pinpadGate" class="modal"><div class="backdrop" data-close></div>
+      <div class="box">
+        <h3>Şifre Girin</h3>
+        <div id="pinpadDisplay" class="pinpad-display"></div>
+        <div class="pinpad-grid">
+            <button class="pinpad-btn" data-key="1">1</button><button class="pinpad-btn" data-key="2">2</button><button class="pinpad-btn" data-key="3">3</button>
+            <button class="pinpad-btn" data-key="4">4</button><button class="pinpad-btn" data-key="5">5</button><button class="pinpad-btn" data-key="6">6</button>
+            <button class="pinpad-btn" data-key="7">7</button><button class="pinpad-btn" data-key="8">8</button><button class="pinpad-btn" data-key="9">9</button>
+            <button class="pinpad-btn" data-key="backspace"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M22 3H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5.09 13.91L15.5 15.5l-1.41 1.41L12 14.83l-2.09 2.08-1.41-1.41L10.59 13.5l-2.09-2.09L9.91 9.99 12 12.08l2.09-2.09 1.41 1.41L13.41 13.5l3.5 3.41zM3 5H1v15c0 1.1.9 2 2 2h15v-2H3V5z"></path></svg></button>
+            <button class="pinpad-btn" data-key="0">0</button>
+            <button class="pinpad-btn" data-key="submit"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"></path></svg></button>
+        </div>
+        <div class="pinpad-socials">
+          <a id="pinpad-whatsapp-btn" href="#" target="_blank" class="social-btn whatsapp-ico"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"></path></svg><span>Yardım</span></a>
+          <a href="https://turis-tv.github.io/Ana-Menu/1-ContactForm/index.html" target="_blank" class="social-btn mail-ico"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"></path></svg><span>Mail</span></a>
+        </div>
+      </div>
+    </div>
     
-    <!-- START RADIO SPELER -->
     <div id="radioPlayerContainer" class="hidden">
         <button id="radioPlayPauseBtn">▶️</button>
-        <div class="radio-info">
-            <span class="now-playing-label">RADYO</span>
-            <div class="radio-select-container">
-                <div id="customRadioSelect"></div>
-                <div id="customRadioOptions"></div>
-                <select id="radioStationSelect"></select>
-            </div>
-        </div>
-        <div class="radio-volume">
-            <span id="radioVolumeIcon">🔊</span>
-            <input type="range" id="radioVolumeSlider" min="0" max="100" value="80">
-        </div>
+        <div class="radio-info"><span class="now-playing-label">RADYO</span><div class="radio-select-container"><div id="customRadioSelect"></div><div id="customRadioOptions"></div><select id="radioStationSelect"></select></div></div>
+        <div class="radio-volume"><span id="radioVolumeIcon">🔊</span><input type="range" id="radioVolumeSlider" min="0" max="100" value="80"></div>
         <audio id="audioPlayer" preload="none"></audio>
     </div>
-    <!-- EINDE RADIO SPELER -->
     
     <script>
     (() => {
-        // ===================================================================
-        // =========== CONFIGURATIE VOOR EXTERN GELADEN APPARAAT-ID'S ===========
-        // **BELANGRIJK:** VERVANG DEZE URL DOOR UW ECHTE GITHUB RAW JSON URL.
         const APPROVED_DEVICES_URL = "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/Kayit-ID.json"; 
-        // ===================================================================
-        
-        // ===================================================================
-        // ===================  JSON URL CONFIGURATIE (AANGEPAST)  =====================
-        // BELANGRIJK: Vervang deze URLs door de daadwerkelijke paden op Github
-        const JSON_URLS = {
-            ulusal:    "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/1-Ulusal-Radyo-Azer.txt",
-            haber:     "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/2-Haberler.txt",
-            spor:      "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/3-Sporlar.txt",
-            muzik:     "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/4-Muzikler.txt",
-            belgesel:  "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/5-Belgesel-Izle.txt",
-            film:      "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/6-Filmler-Film.txt",
-            dini:      "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/7-Dini.txt",
-            cocuk:     "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/8-Cocuk.txt",
-            youtube:   "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/9-Youtube.txt",
-            adult:     "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/10-%2B18-Live-Vod-Cam.txt",
-            diger:     "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/11-Diger.txt",
-            relax:     "https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/12-Relax.txt",
-        };
-        // ===================================================================
-        // ==============  START RADIO SPELER CONFIGURATIE  ================
-        // HIER KUNT U UW EIGEN RADIOZENDERS TOEVOEGEN.
-        // Formaat: { name: "NAAM ZENDER", url: "STREAMING URL" }
-        const radioStations = [
- 
-          { name: "Arabesk", url: "https://canli.arabeskinmerkezi.com/9180/stream" },
-          { name: "Baba", url: "https://ssldyg.radyotvonline.com/best/babaradyo.stream/playlist.m3u8" },
-          { name: "Best Kina", url: "https://hepsibest.radyotvonline.net/bestkina" },
-          { name: "TRT-Türkü", url: "https://rd-trtturku.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Nagme", url: "https://rd-trtnagme.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Radyo", url: "https://rd-trtradyo1.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-fm", url: "https://trt.radyotvonline.net/trt_fm.aac" },
-          { name: "TRT-Muzik", url: "https://tv-trtmuzik.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Haber", url: "https://trt.radyotvonline.net/trt_haber.aac" },
-          { name: "Memleketim-fm", url: "https://radio-trtmemleketimfm.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Cukurova", url: "https://radio-trtcukurova.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Trabzon", url: "https://radio-trttrabzon.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Gab", url: "https://radio-trtgap.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Antalya", url: "https://radio-trtantalya.medya.trt.com.tr/master.m3u8" },
-          { name: "TRT-Erzurum", url: "https://radio-trterzurum.medya.trt.com.tr/master.m3u8" },
-          { name: "90'LAR", url: "https://moondigitalmaster.radyotvonline.net/90lar/playlist.m3u8" },
-          { name: "ABUZER FM", url: "http://live.radyotvonline.com:9030/;" },
-          { name: "ADANA SÜPER", url: "http://yayin2.yayindakiler.com:4002/;" },
-          { name: "ADIYAMAN ASR", url: "http://yayin2.yayindakiler.com:4072/;" },
-          { name: "AFŞİN FM", url: "https://radyo.arkacadde.org/4646/afsinradyo.mp3" },
-          { name: "ALTIN ŞARKILAR", url: "https://ssl4.radyotvonline.com/radyohome/altinsarkilar.stream_aac/chunklist.m3u8" },
-          { name: "ANKARA HAVALARI", url: "https://ssl4.radyotvonline.com/radyohome/ankarahavalari.stream_aac/chunklist.m3u8" },
-          { name: "ARABESK", url: "https://anadolu.liderhost.com.tr:10949/;" },
-          { name: "ARABESK BİZ", url: "https://yayin.arabeskfm.biz:8042/stream" },
-          { name: "ARABESKLAND", url: "https://moondigitaledge.radyotvonline.net/arabeskland/playlist.m3u8" },
-          { name: "BEST FM", url: "https://bestfm.turkhosted.com/;stream.mp3" },
-          { name: "BRT BAYRAK FM", url: "http://sc.brtk.net:8000/;" },
-          { name: "BRT BAYRAK", url: "http://sc.brtk.net:8004/;" },
-          { name: "BRT BAYRAK KLASİK", url: "http://sc.brtk.net:8006/;" },
-          { name: "BRT BAYRAK RADYOSU", url: "http://sc.brtk.net:8002/;" },
-          { name: "BRT BAYRAK TÜRK", url: "http://sc.brtk.net:8010/;" },
-          { name: "BURSA RADYO S", url: "https://icecast.netmedya.net/radyos" },
-          { name: "BURSADA BUGÜN", url: "https://radyo.bursadabugun.com/stream" },
-          { name: "ÇORLU TEMPO FM", url: "https://stream2.rtvtakip.com:7016/;stream.mp3" },
-          { name: "DAMARTÜRK", url: "https://live.radyositesihazir.com:10997/;" },
-          { name: "DEM RADYO", url: "https://yayin.radyodem.com:8000/stream/;stream.mp3" },
-          { name: "DİJİTAL RADYO", url: "https://anadolu.liderhost.com.tr:10961/;" },  
-          { name: "DİNAMO FM", url: "https://channels.dinamo.fm/legacy-mp3" },  
-          { name: "DİYARBAKIR DOĞAN 21 FM", url: "http://yayin1.yayindakiler.com:3024/;" },  
-          { name: "DOST FM Hatay", url: "http://yayin.netyayin.net:1515/;" },  
-          { name: "EFSANE 4'LÜ", url: "https://moondigitalmaster.radyotvonline.net/efsane4lu/playlist.m3u8" },  
-          { name: "EGE HAVALARI", url: "https://moondigitalmaster.radyotvonline.net/egehavalari/playlist.m3u8" },  
-          { name: "EKİN RADYO", url: "http://yayin.turkhosted.com:6006/;" },  
- 
-	      { name: "ERZURUM RADYO RITM", url: "http://radyo.yayin.com.tr:8091/;" },
-	      { name: "FM 23", url: "http://radyo.yayin.com.tr:8280/;" },
-	      { name: "GAZİANTEP RADYO KİLİM", url: "http://yayin.netyayin.net:2727/;" },
-	      { name: "GENÇ RADYO Konya", url: "http://yayin.turkhosted.com:6030/;" },
-	      { name: "GİMSA RADYO", url: "http://yayin.canliyayin.org:9482/;" },
-	      { name: "HAMSİ FM", url: "https://anadolu.liderhost.com.tr:10992/;" },
-	      { name: "HOME KLASİK", url: "https://ssl4.radyotvonline.com/radyohome/klasikhome.stream_aac/chunklist.m3u8" },
-	      { name: "İTÜ RADYOSU JAZZ - BLUES", url: "http://160.75.86.29:8088/stream/3/" },
-	      { name: "İTÜ RADYOSU KLASİK", url: "http://160.75.86.29:8088/stream/5/" },
-	      { name: "İTÜ RADYOSU ROCK", url: "http://160.75.86.29:8088/stream/1/" },
-	      { name: "İMPARATOR FM", url: "http://yayin.yayindakiler.com:4042/;" },
-	      { name: "JOYTÜRK FM", url: "https://17773.live.streamtheworld.com/JOY_TURKAAC.aac" },
-	      { name: "JOY TURK ROCK", url: "https://17733.live.streamtheworld.com/JOYTURK_ROCK128AAC.aac" },
-	      { name: "KAFA RADYO", url: "https://moondigitalmaster.radyotvonline.net/kafaradyo/playlist.m3u8" },
-	      { name: "KARADENİZ FM", url: "https://moondigitalmaster.radyotvonline.net/karadenizfm/playlist.m3u8" },
-	      { name: "KRAL FM", url: "http://kralwmp.radyotvonline.com/;" },
-	      { name: "KRAL POP RADYO", url: "https://ssldyg2.radyotvonline.com/smil/smil:kralpop.smil/chunklist.m3u8" },
-	      { name: "KRAL POP FM", url: "http://kralpopwmp.radyotvonline.com/;" },
-	      { name: "KURAN MEAL RADYO", url: "https://ssl4.radyotvonline.com/radyohome/kuranmeal.stream_aac/chunklist.m3u8" },
-	      { name: "KÜPE FM", url: "https://icecast.netmedya.net/kupefm" },
-	      { name: "MAZİDEN BİR DEMET", url: "https://moondigitalmaster.radyotvonline.net/mazidenbirdemet/playlist.m3u8" },
-	      { name: "MELENKOLİK HOME", url: "https://moondigitalmaster.radyotvonline.net/melankolikhome/playlist.m3u8" },
-	      { name: "MÜZEYYEN", url: "https://moondigitaledge.radyotvonline.net/muzeyyen/playlist.m3u8" },
-	      { name: "NTV RADYO", url: "https://ssldyg2.radyotvonline.com/smil/smil:ntvradyo.smil/chunklist.m3u8" },
-	      { name: "OZBURUN FM", url: "http://stream.laut.fm/ozburunfm/;stream.mp3" },
-	      { name: "ÖMÜR RADYO", url: "http://anadolu.liderhost.com.tr/9002/stream" },
-	      { name: "PAL DOĞA", url: "https://ssl4.radyotvonline.com/radyohome/paldogahome.stream_aac/chunks.m3u8" },
-	      { name: "PAL FM", url: "https://moondigitalmaster.radyotvonline.net/palfm/playlist.m3u8" },
-	      { name: "PAL NOSTALJİ", url: "https://moondigitalmaster.radyotvonline.net/palnostalji/playlist.m3u8" },
-	      { name: "PAL STATION", url: "http://shoutcast.radyogrup.com:1020/;" },
-	      { name: "PLAY FM", url: "http://live.playfm.com.tr:9050/;stream/1" },
-	      { name: "POP HOME", url: "https://ssl4.radyotvonline.com/radyohome/pophome.stream_aac/chunklist.m3u8" },
-	      { name: "POPÜLER FM", url: "https://anadolu.liderhost.com.tr:10919/;" },
-	      { name: "POWER DANCE", url: "https://listen.powerapp.com.tr/powerdance/abr/powerdance/128/chunks.m3u8" },
-	      { name: "POWER DEEP", url: "https://listen.powerapp.com.tr/powerdeep/abr/powerdeep/128/chunks.m3u8" },
-	      { name: "POWER FM", url: "https://listen.powerapp.com.tr/powerfm/abr/powerfm/128/chunks.m3u8" },
-	      { name: "POWER GOLD", url: "https://listen.powerapp.com.tr/powergold/abr/powergold/128/chunks.m3u8" },
-	      { name: "POWER GREECE", url: "https://listen.powerapp.com.tr/powergreece/abr/powergreece/128/chunks.m3u8" },
-	      { name: "POWER LOVE", url: "https://listen.powerapp.com.tr/powerlove/abr/powerlove/128/chunks.m3u8" },
-	      { name: "POWER PLUS", url: "https://listen.powerapp.com.tr/powerplus/abr/powerplus/128/chunks.m3u8" },
-	      { name: "POWER POP", url: "https://listen.powerapp.com.tr/powerpop/abr/powerpop/128/chunks.m3u8" },
-	      { name: "POWER SMOOTH JAZZ", url: "https://listen.powerapp.com.tr/powersmoothjazz/abr/powersmoothjazz/128/chunks.m3u8" },
-	      { name: "POWERTÜRK AKUSTİK", url: "https://listen.powerapp.com.tr/powerturkakustik/abr/powerturkakustik/128/chunks.m3u8" },
-	      { name: "POWERTÜRK FM", url: "https://listen.powerapp.com.tr/powerturk/abr/powerturk/128/chunks.m3u8" },
-	      { name: "POWERTÜRK TAPTAZE", url: "https://listen.powerapp.com.tr/powerturktaptaze/abr/powerturktaptaze/128/chunks.m3u8" },
-	      { name: "RADİO 5", url: "https://radiotrc.80.yayin.com.tr/stream" },
-	      { name: "RADYO 2000 FM Osmaniye", url: "https://sslyayin.netyayin.net:10915/;" },
-	      { name: "RADYO AFET", url: "https://anadolu.liderhost.com.tr:10889/;" },
-	      { name: "RADYO ARABESK", url: "https://yayin.radyoarabesk.com.tr:8000/stream" },
-	      { name: "RADYO BİZİM FM", url: "https://radyoserver60.okeylisans.com:14000/9212/;" },
-	      { name: "RADYO EKSEN", url: "https://ssldyg.radyotvonline.com/pozitif/smil:eksen.smil/chunklist.m3u8" },
-	      { name: "RADYO ENERJİ", url: "https://trkvz-radyolar.ercdn.net/radyoenergy/chunklist.m3u8" },
-	      { name: "RADYO FENERBAHÇE", url: "https://ssl4.radyotvonline.com/radyohome/radyofenerbahcehome.stream_aac/chunklist.m3u8" },
-	      { name: "RADYO İZMİR", url: "https://usa4.fastcast4u.com/proxy/radyoizmirfm?mp=/mp3stream128" },
-	      { name: "RADYO KENT", url: "https://radyo1.radyo-dinle.tc:7060/;" },
-	      { name: "RADYO MUSİKİ", url: "http://dijimedya.radyotvonline.net/radyomusiki" },
-	      { name: "RADYO OTOMOBİL", url: "http://srv2.streaming-ingenierie.fr:8160/;" },
-	      { name: "RADYO SAHİL", url: "https://radyo1.radyo-dinle.tc:8216/;" },
-	      { name: "RADYO SEYMEN", url: "https://yayin.radyoseymen.com.tr:1070/stream" },
-	      { name: "RADYO SPOR", url: "https://ssl4.radyotvonline.com/radyohome/radyosporhome.stream_aac/chunklist.m3u8" },
-	      { name: "RADYO TRAFİK", url: "https://ssl4.radyotvonline.com/radyohome/radyotrafikhome.stream_aac/chunklist.m3u8" },
-	      { name: "RADYO VATAN KIBRIS", url: "http://95.0.173.195:9002/vatan" },
-	      { name: "RADYO VATAN NİHAVENT", url: "http://95.0.173.195:9001/nihavent" },
-	      { name: "RADYO VATAN TÜRKÜ", url: "http://95.0.173.195:9000/turku" },
-	      { name: "RADYO VOKAL", url: "https://moondigitalmaster.radyotvonline.net/radyovokal/playlist.m3u8" },
-	      { name: "RADYO VOYAGE", url: "https://ssldyg.radyotvonline.com/pozitif/smil:voyage.smil/chunklist.m3u8" },
-	      { name: "RADYO YAREN", url: "http://radyoyaren.radyotvyayini.com:8042/;" },
-	      { name: "RELAX HOME", url: "https://moondigitalmaster.radyotvonline.net/relaxhome/playlist.m3u8" },
-	      { name: "SLOW HOME", url: "https://moondigitalmaster.radyotvonline.net/slowhome/playlist.m3u8" },
-	      { name: "SLOW KARADENİZ FM", url: "https://ssl162.ozelip.com/asistan/stream/fd02a93f231cba7593e027682f8fcad5" },
-	      { name: "SLOWTÜRK FM", url: "https://radyo.duhnet.tv/slowturk" },
-	      { name: "TATVAN RADYO 13", url: "http://yayin1.yayindakiler.com:3050/;" },
-	      { name: "TEZENE", url: "https://moondigitaledge.radyotvonline.net/tezene/playlist.m3u8" },
-	      { name: "TÜRKÜ RADYO", url: "http://radyo.turkuradyo.net:4591/;" },
-	      { name: "TÜRKÜLERLE TÜRKİYE", url: "https://moondigitalmaster.radyotvonline.net/turkulerleturkiye/playlist.m3u8" },
-	      { name: "WORLD HİTS", url: "https://moondigitaledge.radyotvonline.net/worldhits/playlist.m3u8" },
-	      { name: "YUNUS FM", url: "http://95.173.162.184:7350/;" },
-          { name: "Power Türk", url: "https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio" },
-          { name: "Slow Türk", url: "https://radyo.duhnet.tv/slowturk" },
+
+        function getDeviceID(){let id=localStorage.getItem("turisDeviceID");return id||(id="turis-"+Math.random().toString(36).substr(2,9),localStorage.setItem("turisDeviceID",id)),id}
+
+        function updateInstallerUI() {
+            const installedPlayers = JSON.parse(localStorage.getItem('installed_players') || '[]');
+            document.querySelectorAll('.status-icon').forEach(icon => {
+                if (installedPlayers.includes(icon.dataset.statusFor)) icon.classList.add('installed');
+            });
+        }
+        function setupInstallerButtons() {
+            document.querySelectorAll('.install-btn[data-player]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const playerKey = button.dataset.player;
+                    let installedPlayers = JSON.parse(localStorage.getItem('installed_players') || '[]');
+                    if (!installedPlayers.includes(playerKey)) {
+                        installedPlayers.push(playerKey);
+                        localStorage.setItem('installed_players', JSON.stringify(installedPlayers));
+                    }
+                    setTimeout(() => updateInstallerUI(), 500);
+                });
+            });
+        }
+
+        async function checkDeviceApproval() {
+            const deviceId = getDeviceID();
+            let isApproved = false;
+            try {
+                const response = await fetch(`${APPROVED_DEVICES_URL}?t=${new Date().getTime()}`);
+                if (response.ok) {
+                    const approvedList = await response.json();
+                    isApproved = approvedList.some(device => device.id === deviceId);
+                }
+            } catch (error) { console.error('Fout bij laden:', error); }
+
+            if (isApproved) {
+                document.getElementById('approval-overlay')?.remove();
+                mainAppEl.classList.remove("hidden");
+                loadAllDataAndInit();
+            } else {
+                const approvalOverlay = document.getElementById("approval-overlay");
+                const idDisplay = document.getElementById("device-id-display");
+                if(idDisplay) idDisplay.textContent = deviceId;
+                setupInstallerButtons();
+                updateInstallerUI();
+                const copyBtn = document.getElementById("copy-id-btn");
+                const whatsappBtn = document.getElementById("whatsapp-id-btn");
+                const whatsappMsg = `Isim ....., Ve kimliğim Turis TV: ${deviceId}`;
+                if(whatsappBtn) whatsappBtn.href = `https://wa.me/32486790423?text=${encodeURIComponent(whatsappMsg)}`;
+                if(copyBtn) {
+                    copyBtn.addEventListener("click", () => {
+                        const copyBtnText = copyBtn.querySelector(".text");
+                        const copyBtnIcon = copyBtn.querySelector(".icon");
+                        navigator.clipboard.writeText(deviceId).then(() => {
+                            copyBtnText.textContent = "Ok!";
+                            copyBtnIcon.textContent = "✅";
+                            setTimeout(() => { copyBtnText.textContent = "Kopyala"; copyBtnIcon.textContent = "📋"; }, 2000);
+                        });
+                    });
+                }
+                approvalOverlay.classList.remove("hidden");
+                setTimeout(() => approvalOverlay.classList.add("visible"), 10);
+            }
+        }
+        const CATEGORY_CONFIG = [
+            { key: 'ulusal', title: 'Ulusal', icon: '🏅', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/1-Ulusal-Radyo-Azer.txt' },
+            { key: 'haber', title: 'Haber', icon: '📡', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/2-Haberler.txt' },
+            { key: 'spor', title: 'Spor', icon: '⚽', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/3-Sporlar.txt' },
+            { key: 'muzik', title: 'Muzik', icon: '🎵', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/4-Muzikler.txt' },
+            { key: 'belgesel', title: 'Belgesel', icon: '🐘', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/5-Belgesel-Izle.txt' },
+            { key: 'film', title: 'Film', icon: '🎬', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/6-Filmler-Film.txt' },
+            { key: 'dini', title: 'Dini', icon: '🕌', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/7-Dini.txt' },
+            { key: 'cocuk', title: 'Cocuk', icon: '👶', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/8-Cocuk.txt' },
+            { key: 'youtube', title: 'YouTube', icon: '📽️', type: 'youtube', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/9-Youtube.txt' },
+            { key: 'adult', title: '18+', icon: '🔞', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/10-%2B18-Live-Vod-Cam.txt' },
+            { key: 'diger', title: 'Diğer', icon: '📝', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/11-Diger.txt' },
+            { key: 'relax', title: 'Relax', icon: '🧘', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/12-Relax.txt' },
+            { key: 'diger', title: 'Diğer', icon: '📝', type: 'channel_list', url: 'https://raw.githubusercontent.com/Turis-Tv/muzik.json/refs/heads/main/11-Diger.txt' },
+            { key: '_iptv_yedek', title: ' Iptv1', icon: '', type: 'external_link', url: 'https://turis-tv.github.io/2026-Appcreator/Yeni-Iptv/index.html' },
+            { key: '_iptv', title: ' Iptv2', icon: '', type: 'external_link', url: 'https://turis-tv.github.io/2026-Appcreator/Iptv-Yedek-Parser/index.html' },
+            { key: '_iptv', title: ' Iptv3', icon: '', type: 'external_link', url: 'https://turis-tv.github.io/2026-Appcreator/10-Player/index.html' },
         ];
-        // ===================================================================
-        // =============  RAAK NIKS MEER AAN ONDER DEZE LIJN  ==============
-        // ===================================================================
-
-        const DEFAULT_ADULT_PASSWORD = "Turis-1";
-        const ADMIN_TOOL_PASSWORD = "Turis-Vault"; 
-        const TURIS_AIT_PASSWORD = "Turis-Vault";
-        const categoryDefinitions = { 
-            "ulusal":{title:"Ulusal",icon:"🏅"}, "haber":{title:"Haber",icon:"📡"}, "spor":{title:"Spor",icon:"⚽"},
-            "muzik":{title:"Muzik",icon:"🎵"}, "belgesel":{title:"Belgesel",icon:"🐘"},
-            "film":{title:"Film",icon:"🎬"}, "dini":{title:"Dini",icon:"🕌"}, "cocuk":{title:"Cocuk",icon:"👶"},
-            "relax":{title:"Relax",icon:"🧘"}, "youtube":{title:"YouTube",icon:"📽️",type:"youtube"}, "adult":{title:"18+",icon:"🔞",adult:true},
-            "diger":{title:"Diğer",icon:"📝"}, "__favorites__":{title:"Favorieten",icon:"⭐",items:[]} 
-        };
+        const radioStations = [
+          { name: "Arabesk", url: "https://canli.arabeskinmerkezi.com/9180/stream" }, { name: "Baba", url: "https://ssldyg.radyotvonline.com/best/babaradyo.stream/playlist.m3u8" }, { name: "Best Kina", url: "https://hepsibest.radyotvonline.net/bestkina" }, { name: "TRT-Türkü", url: "https://rd-trtturku.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Nagme", url: "https://rd-trtnagme.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Radyo", url: "https://rd-trtradyo1.medya.trt.com.tr/master.m3u8" }, { name: "TRT-fm", url: "https://trt.radyotvonline.net/trt_fm.aac" }, { name: "TRT-Muzik", url: "https://tv-trtmuzik.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Haber", url: "https://trt.radyotvonline.net/trt_haber.aac" }, { name: "Memleketim-fm", url: "https://radio-trtmemleketimfm.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Cukurova", url: "https://radio-trtcukurova.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Trabzon", url: "https://radio-trttrabzon.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Gab", url: "https://radio-trtgap.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Antalya", url: "https://radio-trtantalya.medya.trt.com.tr/master.m3u8" }, { name: "TRT-Erzurum", url: "https://radio-trterzurum.medya.trt.com.tr/master.m3u8" }, { name: "90'LAR", url: "https://moondigitalmaster.radyotvonline.net/90lar/playlist.m3u8" }, { name: "ABUZER FM", url: "http://live.radyotvonline.com:9030/;" }, { name: "ADANA SÜPER", url: "http://yayin2.yayindakiler.com:4002/;" }, { name: "ADIYAMAN ASR", url: "http://yayin2.yayindakiler.com:4072/;" }, { name: "AFŞİN FM", url: "https://radyo.arkacadde.org/4646/afsinradyo.mp3" }, { name: "ALTIN ŞARKILAR", url: "https://ssl4.radyotvonline.com/radyohome/altinsarkilar.stream_aac/chunklist.m3u8" }, { name: "ANKARA HAVALARI", url: "https://ssl4.radyotvonline.com/radyohome/ankarahavalari.stream_aac/chunklist.m3u8" }, { name: "ARABESK", url: "https://anadolu.liderhost.com.tr:10949/;" }, { name: "ARABESK BİZ", url: "https://yayin.arabeskfm.biz:8042/stream" }, { name: "ARABESKLAND", url: "https://moondigitaledge.radyotvonline.net/arabeskland/playlist.m3u8" }, { name: "BEST FM", url: "https://bestfm.turkhosted.com/;stream.mp3" }, { name: "BRT BAYRAK FM", url: "http://sc.brtk.net:8000/;" }, { name: "BRT BAYRAK", url: "http://sc.brtk.net:8004/;" }, { name: "BRT BAYRAK KLASİK", url: "http://sc.brtk.net:8006/;" }, { name: "BRT BAYRAK RADYOSU", url: "http://sc.brtk.net:8002/;" }, { name: "BRT BAYRAK TÜRK", url: "http://sc.brtk.net:8010/;" }, { name: "BURSA RADYO S", url: "https://icecast.netmedya.net/radyos" }, { name: "BURSADA BUGÜN", url: "https://radyo.bursadabugun.com/stream" }, { name: "ÇORLU TEMPO FM", url: "https://stream2.rtvtakip.com:7016/;stream.mp3" }, { name: "DAMARTÜRK", url: "https://live.radyositesihazir.com:10997/;" }, { name: "DEM RADYO", url: "https://yayin.radyodem.com:8000/stream/;stream.mp3" }, { name: "DİJİTAL RADYO", url: "https://anadolu.liderhost.com.tr:10961/;" }, { name: "DİNAMO FM", url: "https://channels.dinamo.fm/legacy-mp3" }, { name: "DİYARBAKIR DOĞAN 21 FM", url: "http://yayin1.yayindakiler.com:3024/;" }, { name: "DOST FM Hatay", url: "http://yayin.netyayin.net:1515/;" },
+          { name: "EFSANE 4'LÜ", url: "https://moondigitalmaster.radyotvonline.net/efsane4lu/playlist.m3u8" }, { name: "EGE HAVALARI", url: "https://moondigitalmaster.radyotvonline.net/egehavalari/playlist.m3u8" }, { name: "EKİN RADYO", url: "http://yayin.turkhosted.com:6006/;" }, { name: "ERZURUM RADYO RITM", url: "http://radyo.yayin.com.tr:8091/;" }, { name: "FM 23", url: "http://radyo.yayin.com.tr:8280/;" }, { name: "GAZİANTEP RADYO KİLİM", url: "http://yayin.netyayin.net:2727/;" }, { name: "GENÇ RADYO Konya", url: "http://yayin.turkhosted.com:6030/;" }, { name: "GİMSA RADYO", url: "http://yayin.canliyayin.org:9482/;" }, { name: "HAMSİ FM", url: "https://anadolu.liderhost.com.tr:10992/;" }, { name: "HOME KLASİK", url: "https://ssl4.radyotvonline.com/radyohome/klasikhome.stream_aac/chunklist.m3u8" }, { name: "İTÜ RADYOSU JAZZ - BLUES", url: "http://160.75.86.29:8088/stream/3/" }, { name: "İTÜ RADYOSU KLASİK", url: "http://160.75.86.29:8088/stream/5/" }, { name: "İTÜ RADYOSU ROCK", url: "http://160.75.86.29:8088/stream/1/" }, { name: "İMPARATOR FM", url: "http://yayin.yayindakiler.com:4042/;" }, { name: "JOYTÜRK FM", url: "https://17773.live.streamtheworld.com/JOY_TURKAAC.aac" }, { name: "JOY TURK ROCK", url: "https://17733.live.streamtheworld.com/JOYTURK_ROCK128AAC.aac" }, { name: "KAFA RADYO", url: "https://moondigitalmaster.radyotvonline.net/kafaradyo/playlist.m3u8" }, { name: "KARADENİZ FM", url: "https://moondigitalmaster.radyotvonline.net/karadenizfm/playlist.m3u8" }, { name: "KRAL FM", url: "http://kralwmp.radyotvonline.com/;" }, { name: "KRAL POP RADYO", url: "https://ssldyg2.radyotvonline.com/smil/smil:kralpop.smil/chunklist.m3u8" }, { name: "KRAL POP FM", url: "http://kralpopwmp.radyotvonline.com/;" }, { name: "KURAN MEAL RADYO", url: "https://ssl4.radyotvonline.com/radyohome/kuranmeal.stream_aac/chunklist.m3u8" }, { name: "KÜPE FM", url: "https://icecast.netmedya.net/kupefm" }, { name: "MAZİDEN BİR DEMET", url: "https://moondigitalmaster.radyotvonline.net/mazidenbirdemet/playlist.m3u8" }, { name: "MELENKOLİK HOME", url: "https://moondigitalmaster.radyotvonline.net/melankolikhome/playlist.m3u8" }, { name: "MÜZEYYEN", url: "https://moondigitaledge.radyotvonline.net/muzeyyen/playlist.m3u8" }, { name: "NTV RADYO", url: "https://ssldyg2.radyotvonline.com/smil/smil:ntvradyo.smil/chunklist.m3u8" }, { name: "OZBURUN FM", url: "http://stream.laut.fm/ozburunfm/;stream.mp3" }, { name: "ÖMÜR RADYO", url: "http://anadolu.liderhost.com.tr/9002/stream" }, { name: "PAL DOĞA", url: "https://ssl4.radyotvonline.com/radyohome/paldogahome.stream_aac/chunks.m3u8" }, { name: "PAL FM", url: "https://moondigitalmaster.radyotvonline.net/palfm/playlist.m3u8" }, { name: "PAL NOSTALJİ", url: "https://moondigitalmaster.radyotvonline.net/palnostalji/playlist.m3u8" }, { name: "PAL STATION", url: "http://shoutcast.radyogrup.com:1020/;" }, { name: "PLAY FM", url: "http://live.playfm.com.tr:9050/;stream/1" }, { name: "POP HOME", url: "https://ssl4.radyotvonline.com/radyohome/pophome.stream_aac/chunklist.m3u8" }, { name: "POPÜLER FM", url: "https://anadolu.liderhost.com.tr:10919/;" }, { name: "POWER DANCE", url: "https://listen.powerapp.com.tr/powerdance/abr/powerdance/128/chunks.m3u8" }, { name: "POWER DEEP", url: "https://listen.powerapp.com.tr/powerdeep/abr/powerdeep/128/chunks.m3u8" }, { name: "POWER FM", url: "https://listen.powerapp.com.tr/powerfm/abr/powerfm/128/chunks.m3u8" }, { name: "POWER GOLD", url: "https://listen.powerapp.com.tr/powergold/abr/powergold/128/chunks.m3u8" }, { name: "POWER GREECE", url: "https://listen.powerapp.com.tr/powergreece/abr/powergreece/128/chunks.m3u8" }, { name: "POWER LOVE", url: "https://listen.powerapp.com.tr/powerlove/abr/powerlove/128/chunks.m3u8" }, { name: "POWER PLUS", url: "https://listen.powerapp.com.tr/powerplus/abr/powerplus/128/chunks.m3u8" }, { name: "POWER POP", url: "https://listen.powerapp.com.tr/powerpop/abr/powerpop/128/chunks.m3u8" }, { name: "POWER SMOOTH JAZZ", url: "https://listen.powerapp.com.tr/powersmoothjazz/abr/powersmoothjazz/128/chunks.m3u8" }, { name: "POWERTÜRK AKUSTİK", url: "https://listen.powerapp.com.tr/powerturkakustik/abr/powerturkakustik/128/chunks.m3u8" }, { name: "POWERTÜRK FM", url: "https://listen.powerapp.com.tr/powerturk/abr/powerturk/128/chunks.m3u8" }, { name: "POWERTÜRK TAPTAZE", url: "https://listen.powerapp.com.tr/powerturktaptaze/abr/powerturktaptaze/128/chunks.m3u8" }, { name: "RADİO 5", url: "https://radiotrc.80.yayin.com.tr/stream" }, { name: "RADYO 2000 FM Osmaniye", url: "https://sslyayin.netyayin.net:10915/;" }, { name: "RADYO AFET", url: "https://anadolu.liderhost.com.tr:10889/;" }, { name: "RADYO ARABESK", url: "https://yayin.radyoarabesk.com.tr:8000/stream" }, { name: "RADYO BİZİM FM", url: "https://radyoserver60.okeylisans.com:14000/9212/;" }, { name: "RADYO EKSEN", url: "https://ssldyg.radyotvonline.com/pozitif/smil:eksen.smil/chunklist.m3u8" }, { name: "RADYO ENERJİ", url: "https://trkvz-radyolar.ercdn.net/radyoenergy/chunklist.m3u8" }, { name: "RADYO FENERBAHÇE", url: "https://ssl4.radyotvonline.com/radyohome/radyofenerbahcehome.stream_aac/chunklist.m3u8" }, { name: "RADYO İZMİR", url: "https://usa4.fastcast4u.com/proxy/radyoizmirfm?mp=/mp3stream128" }, { name: "RADYO KENT", url: "https://rady1.radyo-dinle.tc:7060/;" }, { name: "RADYO MUSİKİ", url: "http://dijimedya.radyotvonline.net/radyomusiki" }, { name: "RADYO OTOMOBİL", url: "http://srv2.streaming-ingenierie.fr:8160/;" }, { name: "RADYO SAHİL", url: "https://radyo1.radyo-dinle.tc:8216/;" }, { name: "RADYO SEYMEN", url: "https://yayin.radyoseymen.com.tr:1070/stream" }, { name: "RADYO SPOR", url: "https://ssl4.radyotvonline.com/radyohome/radyosporhome.stream_aac/chunklist.m3u8" }, { name: "RADYO TRAFİK", url: "https://ssl4.radyotvonline.com/radyohome/radyotrafikhome.stream_aac/chunklist.m3u8" }, { name: "RADYO VATAN KIBRIS", url: "http://95.0.173.195:9002/vatan" }, { name: "RADYO VATAN NİHAVENT", url: "http://95.0.173.195:9001/nihavent" }, { name: "RADYO VATAN TÜRKÜ", url: "http://95.0.173.195:9000/turku" }, { name: "RADYO VOKAL", url: "https://moondigitalmaster.radyotvonline.net/radyovokal/playlist.m3u8" }, { name: "RADYO VOYAGE", url: "https://ssldyg.radyotvonline.com/pozitif/smil:voyage.smil/chunklist.m3u8" }, { name: "RADYO YAREN", url: "http://radyoyaren.radyotvyayini.com:8042/;" }, { name: "RELAX HOME", url: "https://moondigitalmaster.radyotvonline.net/relaxhome/playlist.m3u8" }, { name: "SLOW HOME", url: "https://moondigitalmaster.radyotvonline.net/slowhome/playlist.m3u8" }, { name: "SLOW KARADENİZ FM", url: "https://ssl162.ozelip.com/asistan/stream/fd02a93f231cba7593e027682f8fcad5" }, { name: "SLOWTÜRK FM", url: "https://radyo.duhnet.tv/slowturk" }, { name: "TATVAN RADYO 13", url: "http://yayin1.yayindakiler.com:3050/;" }, { name: "TEZENE", url: "https://moondigitaledge.radyotvonline.net/tezene/playlist.m3u8" }, { name: "TÜRKÜ RADYO", url: "http://radyo.turkuradyo.net:4591/;" }, { name: "TÜRKÜLERLE TÜRKİYE", url: "https://moondigitalmaster.radyotvonline.net/turkulerleturkiye/playlist.m3u8" }, { name: "WORLD HİTS", url: "https://moondigitaledge.radyotvonline.net/worldhits/playlist.m3u8" }, { name: "YUNUS FM", url: "http://95.173.162.184:7350/;" }, { name: "Power Türk", url: "https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio" }, { name: "Slow Türk", url: "https://radyo.duhnet.tv/slowturk" },
+        ];
+        const DEFAULT_ADULT_PASSWORD = "1818"; 
         
-        const mainAppEl = document.getElementById('mainApp');
-        const catsEl=document.getElementById("cats"),channelGridEl=document.getElementById("channelGrid"),searchEl=document.getElementById("search"),chooser=document.getElementById("chooser"),chooserTitle=document.getElementById("chooserTitle"),streamListEl=document.getElementById("streamList"),videoContainer=document.getElementById("videoContainer");
-        const subCategoryNavEl = document.getElementById("subCategoryNav"), sporVideoSection = document.getElementById("sporVideoSection"), filmVideoSection = document.getElementById("filmVideoSection"), adultVideoSection = document.getElementById("adultVideoSection");
-        let adultUnlocked=false,currentHls=null,youtubePlayer=null,favorites=JSON.parse(localStorage.getItem('iptvFavorites_v3')||'[]'),currentChannel=null,state={currentCat:"ulusal",currentSubCat:null},pendingAdultCategory=null;
-        
-        // Radio speler elementen
-        const radioPlayerContainer = document.getElementById('radioPlayerContainer');
-        const audioPlayer = document.getElementById('audioPlayer');
-        const radioPlayPauseBtn = document.getElementById('radioPlayPauseBtn');
-        const radioStationSelect = document.getElementById('radioStationSelect');
-        const radioVolumeSlider = document.getElementById('radioVolumeSlider');
-        const radioVolumeIcon = document.getElementById('radioVolumeIcon');
-        const customRadioSelect = document.getElementById('customRadioSelect');
-        const customRadioOptions = document.getElementById('customRadioOptions');
-
         let allChannels = {};
+        
+        const mainAppEl = document.getElementById('mainApp'),catsEl=document.getElementById("cats"),channelGridEl=document.getElementById("channelGrid"),searchEl=document.getElementById("search"),chooser=document.getElementById("chooser"),chooserTitle=document.getElementById("chooserTitle"),streamListEl=document.getElementById("streamList"),videoContainer=document.getElementById("videoContainer");
+        const subCategoryNavEl = document.getElementById("subCategoryNav"), sporVideoSection = document.getElementById("sporVideoSection"), filmVideoSection = document.getElementById("filmVideoSection"), adultVideoSection = document.getElementById("adultVideoSection");
+        let adultUnlocked=false,currentHls=null,youtubePlayer=null,favorites=JSON.parse(localStorage.getItem('iptvFavorites_v3')||'[]'),currentChannel=null,state={currentCat:"ulusal",currentSubCat:null},pendingAdultCategory=null, wasPlayingBeforeHidden = false;
+        const radioPlayerContainer = document.getElementById('radioPlayerContainer'), audioPlayer = document.getElementById('audioPlayer'), radioPlayPauseBtn = document.getElementById('radioPlayPauseBtn'), radioStationSelect = document.getElementById('radioStationSelect'), radioVolumeSlider = document.getElementById('radioVolumeSlider'), radioVolumeIcon = document.getElementById('radioVolumeIcon'), customRadioSelect = document.getElementById('customRadioSelect'), customRadioOptions = document.getElementById('customRadioOptions');
 
-        // --- START LAATST BEKEKEN FUNCTIES ---
+        const pinpadGate = document.getElementById('pinpadGate');
+        const pinpadDisplay = document.getElementById('pinpadDisplay');
+        let currentPin = "";
+        
+        const hlsConfig = {
+            maxBufferSize: 30 * 1000,
+            maxBufferLength: 60,
+        };
+
+        function openPinpad(categoryKey) {
+            pendingAdultCategory = categoryKey;
+            currentPin = "";
+            updatePinDisplay();
+            const deviceId = getDeviceID();
+            const whatsappMsg = `Şifremi unuttum, yardım lütfen. Cihaz kimliğim: ${deviceId}`;
+            const whatsappBtn = document.getElementById("pinpad-whatsapp-btn");
+            if (whatsappBtn) whatsappBtn.href = `https://wa.me/32486790423?text=${encodeURIComponent(whatsappMsg)}`;
+            pinpadGate.classList.add('open');
+        }
+
+        function closePinpad() { pinpadGate.classList.remove('open'); }
+        
+        function handlePinKey(key) {
+            if (key === 'backspace') currentPin = currentPin.slice(0, -1);
+            else if (key === 'submit') { checkPin(); return; }
+            else if (currentPin.length < 10) currentPin += key;
+            updatePinDisplay();
+        }
+
+        function updatePinDisplay() { pinpadDisplay.textContent = '•'.repeat(currentPin.length); }
+
+        function checkPin() {
+            if (currentPin === DEFAULT_ADULT_PASSWORD) {
+                adultUnlocked = true;
+                sessionStorage.setItem('adultUnlocked', 'true');
+                closePinpad();
+                if (pendingAdultCategory) {
+                    state.currentCat = pendingAdultCategory;
+                    state.currentSubCat = null;
+                    pendingAdultCategory = null;
+                    renderCats();
+                    renderContent();
+                    document.getElementById("btnAdultLock").textContent = ""; 
+                }
+            } else {
+                pinpadGate.querySelector('.box').classList.add('shake');
+                setTimeout(() => pinpadGate.querySelector('.box').classList.remove('shake'), 500);
+                currentPin = "";
+                updatePinDisplay();
+            }
+        }
+
         function getLastViewed() { const item = localStorage.getItem('lastViewedItem'); return item ? JSON.parse(item) : null; }
         function setLastViewed(item, categoryKey) {
             if (!item || !item.name) return;
@@ -571,368 +533,566 @@
         function scrollToLastViewed() {
             const lastViewed = getLastViewed();
             if (!lastViewed || (lastViewed.category !== state.currentCat)) return;
-            
-            setTimeout(() => {
-                const activeCard = document.querySelector('.is-playing');
-                if (activeCard) {
-                    activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }
-            }, 150);
-        }
-        // --- EINDE LAATST BEKEKEN FUNCTIES ---
-        
-        function getDeviceID(){let id=localStorage.getItem("turisDeviceID");return id||(id="turis-"+Math.random().toString(36).substr(2,9),localStorage.setItem("turisDeviceID",id)),id}
-        
-        // ** checkDeviceApproval functie voor externe JSON **
-        async function checkDeviceApproval(){
-            const deviceId = getDeviceID();
-            let approvedList = [];
-            try {
-                const response = await fetch(APPROVED_DEVICES_URL);
-                if (!response.ok) {
-                    approvedList = [];
-                    console.warn(`Verificatie URL fout: ${response.status} of netwerkfout. Gebruikt lege lijst voor verificatie.`);
-                } else {
-                    approvedList = await response.json();
-                }
-            } catch (error) {
-                console.error('Fout bij laden goedgekeurde apparatenlijst. Blokkeert toegang:', error);
-                approvedList = []; 
-            }
-            
-            const isApproved = approvedList.some(device => device.id === deviceId);
-
-            if(isApproved){ 
-                // TOEGANG VERLEEND
-                mainAppEl.classList.remove("hidden"); 
-                radioPlayerContainer.classList.remove("hidden"); 
-                loadAllDataAndInit(); 
-            } else {
-                // TOEGANG GEBLOKKEERD OF GEEN LIJST GEVONDEN
-                const approvalOverlay = document.getElementById("approval-overlay");
-                document.getElementById("device-id-display").textContent = deviceId;
-                const copyBtn = document.getElementById("copy-id-btn"), copyBtnText = copyBtn.querySelector(".text"), copyBtnIcon = copyBtn.querySelector(".icon");
-                const deviceIdDisplay = document.getElementById("device-id-display"), whatsappBtn = document.getElementById("whatsapp-id-btn");
-                const whatsappMsg = `Isim ....., Ve kimliğim Turis TV: ${deviceId}`;
-                whatsappBtn.href = `https://wa.me/32486790423?text=${encodeURIComponent(whatsappMsg)}`;
-                copyBtn.addEventListener("click",()=>{navigator.clipboard.writeText(deviceId).then(()=>{copyBtnText.textContent="Gekopieerd!";copyBtnIcon.textContent="✅";deviceIdDisplay.classList.add("copied");setTimeout(()=>{copyBtnText.textContent="Kopieer ID";copyBtnIcon.textContent="📋";deviceIdDisplay.classList.remove("copied")},2000)})});
-                approvalOverlay.classList.remove("hidden");
-                setTimeout(()=>approvalOverlay.classList.add("visible"),10);
-            }
+            setTimeout(() => { const activeCard = document.querySelector('.is-playing'); if (activeCard) { activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 150);
         }
         
         function loadAllDataAndInit() {
             catsEl.innerHTML = '<div class="chip">Data laden...</div>';
-            const fetchPromises = Object.entries(JSON_URLS).map(([key, url]) => fetch(url).then(response => { if (!response.ok) throw new Error(`Failed to load ${key}`); return response.json(); }).then(data => ({ category: key, data: data })).catch(error => { console.error(`Error loading ${key}.json:`, error); return { category: key, data: [] }; }));
-            Promise.all(fetchPromises).then(results => { let dataByCategories = {}; results.forEach(res => { if (res.data && res.data.length > 0) { dataByCategories[res.category] = res.data; }}); allChannels = processAndGroupData(dataByCategories); initApp(allChannels); }).catch(err => { console.error('Initialisatie mislukt na meervoudige fetches:', err); catsEl.innerHTML = ''; channelGridEl.innerHTML = `<div style="padding:20px;color:var(--danger-red);font-size:14px; grid-column: 1 / -1;">Kon kanalenlijst niet laden. (Controleer Github URLs)</div>`; });
-        }
+            allChannels = { "__favorites__": { title:"Favorieten", icon:"⭐", items:[] } };
+            const fetchPromises = [];
 
-        // --- START RADIO SPELER FUNCTIES ---
+            CATEGORY_CONFIG.forEach(config => {
+                allChannels[config.key] = {
+                    title: config.title,
+                    icon: config.icon,
+                    type: config.type,
+                    url: config.url,
+                    adult: config.key === 'adult',
+                    items: []
+                };
+                if (config.type === 'channel_list' || config.type === 'youtube') {
+                     fetchPromises.push(
+                        fetch(config.url).then(response => { 
+                            if (!response.ok) throw new Error(`Failed to load ${config.key}`); 
+                            return response.json(); 
+                        }).then(data => ({ category: config.key, data: data }))
+                        .catch(error => { 
+                            console.error(`Error loading ${config.key} from URL:`, error); 
+                            return { category: config.key, data: [] }; 
+                        })
+                    );
+                }
+            });
+
+            Promise.all(fetchPromises).then(results => { 
+                let dataByCategories = {}; 
+                results.forEach(res => { 
+                    if (res.data && res.data.length > 0) { 
+                        dataByCategories[res.category] = res.data; 
+                    }
+                }); 
+                processAndGroupData(dataByCategories);
+                initApp(); 
+            }).catch(err => { 
+                catsEl.innerHTML = ''; 
+                channelGridEl.innerHTML = `<div style="padding:20px;color:var(--danger-red);font-size:14px; grid-column: 1 / -1;">Kon kanalenlijst niet laden. (Controleer Github URLs)</div>`; 
+            });
+        }
         function initRadioPlayer() {
             radioStations.forEach((station, index) => {
-                const option = document.createElement('option');
-                option.value = station.url;
-                option.textContent = station.name;
-                radioStationSelect.appendChild(option);
-                
-                const customOption = document.createElement('div');
-                customOption.classList.add('custom-option');
-                customOption.textContent = station.name;
-                customOption.dataset.value = station.url;
-                
-                if (index === 0) {
-                    customRadioSelect.textContent = station.name;
-                    customOption.classList.add('active');
-                }
-                
+                const option = document.createElement('option'); option.value = station.url; option.textContent = station.name; radioStationSelect.appendChild(option);
+                const customOption = document.createElement('div'); customOption.classList.add('custom-option'); customOption.textContent = station.name; customOption.dataset.value = station.url;
+                if (index === 0) { customRadioSelect.textContent = station.name; customOption.classList.add('active'); }
                 customOption.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    customRadioSelect.textContent = station.name;
-                    radioStationSelect.value = station.url;
-
-                    customRadioOptions.querySelectorAll('.custom-option').forEach(opt => opt.classList.remove('active'));
-                    customOption.classList.add('active');
-
-                    if (station.url) {
-                        audioPlayer.src = station.url;
-                        audioPlayer.play();
-                    } else {
-                        audioPlayer.pause();
-                        audioPlayer.src = "";
-                    }
-                    
+                    e.stopPropagation(); customRadioSelect.textContent = station.name; radioStationSelect.value = station.url;
+                    customRadioOptions.querySelectorAll('.custom-option').forEach(opt => opt.classList.remove('active')); customOption.classList.add('active');
+                    if (station.url) { audioPlayer.src = station.url; audioPlayer.play(); } else { audioPlayer.pause(); audioPlayer.src = ""; }
                     customRadioOptions.classList.remove('open');
                 });
-                
                 customRadioOptions.appendChild(customOption);
             });
+
             radioPlayPauseBtn.addEventListener('click', () => { if (audioPlayer.paused) { if (audioPlayer.src) audioPlayer.play(); } else { audioPlayer.pause(); } });
             radioVolumeSlider.addEventListener('input', (e) => { const volume = e.target.value / 100; audioPlayer.volume = volume; radioVolumeIcon.textContent = (volume === 0) ? '🔇' : '🔊'; });
-            audioPlayer.onplay = () => { radioPlayPauseBtn.textContent = '⏸️'; };
-            audioPlayer.onpause = () => { radioPlayPauseBtn.textContent = '▶️'; };
+            audioPlayer.onplay = () => { radioPlayPauseBtn.textContent = '⏸️'; }; audioPlayer.onpause = () => { radioPlayPauseBtn.textContent = '▶️'; };
             audioPlayer.volume = radioVolumeSlider.value / 100;
-
-            customRadioSelect.addEventListener('click', (e) => {
-                e.stopPropagation();
-                customRadioOptions.classList.toggle('open');
-            });
+            customRadioSelect.addEventListener('click', (e) => { e.stopPropagation(); customRadioOptions.classList.toggle('open'); });
         }
-        // --- EINDE RADIO SPELER FUNCTIES ---
+        
+        function handleVisibilityChange() {
+            const videoEl = document.getElementById("hlsVideo");
+            if (document.hidden) {
+                wasPlayingBeforeHidden = videoEl && !videoEl.paused;
+                if(videoEl) videoEl.pause();
+                if(youtubePlayer && typeof youtubePlayer.pauseVideo === 'function') youtubePlayer.pauseVideo();
+                if(audioPlayer) audioPlayer.pause();
 
-        function initApp(channels){
-            initRadioPlayer();
-            const firstRealStationUrl = radioStations.length > 1 ? radioStations[1].url : null;
-            if (firstRealStationUrl) {
-                radioStationSelect.value = firstRealStationUrl;
-                customRadioSelect.textContent = radioStations[1].name;
-                customRadioOptions.querySelectorAll('.custom-option').forEach(opt => opt.classList.remove('active'));
-                const activeOption = customRadioOptions.querySelector(`[data-value="${firstRealStationUrl}"]`);
-                if(activeOption) activeOption.classList.add('active');
-                
-                // radioPlayer: GEEN automatische start meer (gevraagd)
-            }
-
-            renderCats(channels); renderContent(channels); updateClock(); setInterval(updateClock,1000);
-            searchEl.oninput=()=>renderContent(channels);
-            document.getElementById("btnAdultLock").onclick=()=>{adultUnlocked=!adultUnlocked;document.getElementById("btnAdultLock").textContent=adultUnlocked?"":"";if(!adultUnlocked&&channels[state.currentCat]?.adult){state.currentCat="ulusal";renderCats(channels)}renderContent(channels)};
-            document.querySelectorAll("[data-close]").forEach(el=>{el.addEventListener("click",()=>el.closest(".modal, .sheet").classList.remove("open"))});
-            chooser.addEventListener("click",e=>{if(e.target.hasAttribute("data-close"))closeChooser()});
-            document.getElementById("btnUnlockAdult").addEventListener("click",()=>{const gate=document.getElementById("adultGate");if(document.getElementById("pw1").value===DEFAULT_ADULT_PASSWORD){adultUnlocked=true;document.getElementById("pw1").value="";document.getElementById("btnAdultLock").textContent="";gate.classList.remove("open");if(pendingAdultCategory){state.currentCat=pendingAdultCategory;state.currentSubCat=null;pendingAdultCategory=null;renderCats(channels)}renderContent(channels)}});
-            document.getElementById("goToFavorites").onclick=()=>{state.currentCat="__favorites__";renderCats(channels);renderContent(channels);document.getElementById("mainDropdownMenu").classList.remove("open")};
-            document.getElementById("clearFavorites").onclick=()=>{if(favorites.length>0&&confirm("Weet je zeker dat je al je favorieten wilt verwijderen?")){favorites=[];localStorage.setItem("iptvFavorites_v3","[]");if(state.currentCat==="__favorites__")state.currentCat="ulusal";renderCats(channels);renderContent(channels)}document.getElementById("mainDropdownMenu").classList.remove("open")};
-            
-            // --- GECORRIGEERDE EN GECOMBINEERDE CLICK HANDLERS ---
-            document.getElementById("hamburgerBtn").onclick = e => {
-                e.stopPropagation();
-                document.getElementById("adminActionsMenu").classList.remove("open");
-                customRadioOptions.classList.remove("open");
-                document.getElementById("mainDropdownMenu").classList.toggle("open");
-            };
-            document.getElementById("adminMenuBtn").onclick = e => {
-                e.stopPropagation();
-                document.getElementById("mainDropdownMenu").classList.remove("open");
-                customRadioOptions.classList.remove("open");
-                document.getElementById("adminActionsMenu").classList.toggle("open");
-            };
-            document.addEventListener('click', () => {
-                document.getElementById("mainDropdownMenu").classList.remove("open");
-                document.getElementById("adminActionsMenu").classList.remove("open");
-                customRadioOptions.classList.remove('open');
-            });
-            // --- EINDE GECORRIGEERDE HANDLERS ---
-
-            document.getElementById('testPageBtn').onclick = () => { document.getElementById('mainDropdownMenu').classList.remove('open'); document.getElementById('turisAitGate').classList.add('open'); document.getElementById('pwTurisAit').focus(); };
-            document.getElementById('btnUnlockTurisAit').onclick = () => { const modal = document.getElementById('turisAitGate'), pw = document.getElementById('pwTurisAit'); if(pw.value.trim() === TURIS_AIT_PASSWORD){pw.value = ''; modal.classList.remove('open'); window.open('https://turis-tv.github.io/private/index.html', '_blank')} else {alert('Fout wachtwoord!');pw.select()}};
-            document.getElementById('btnAddDevice').onclick = () => document.getElementById('adminToolGate').classList.add('open');
-            document.getElementById('btnUnlockAdminTool').onclick = () => { if (document.getElementById('adminToolPw').value === ADMIN_TOOL_PASSWORD) { document.getElementById('adminToolPw').value = ''; document.getElementById('adminToolGate').classList.remove('open'); document.getElementById('addDeviceModal').classList.add('open'); } else { alert('Fout wachtwoord!'); } };
-            
-            // ** AANGEPAST: Om JSON voor de admin te genereren **
-            document.getElementById('btnConfirmAddDevice').onclick = async () => {
-                const id = document.getElementById('newDeviceId').value.trim();
-                const name = document.getElementById('newDeviceName').value.trim();
-
-                if (!id || !name) return alert('Beide velden zijn verplicht.');
-
-                let currentData = [];
-                try {
-                    const response = await fetch(APPROVED_DEVICES_URL);
-                    if (response.ok) {
-                        currentData = await response.json();
-                    } else {
-                        currentData = [];
-                    }
-                } catch (error) {
-                    currentData = []; 
+            } else {
+                if (wasPlayingBeforeHidden && videoEl) {
+                    videoEl.play().catch(()=>{});
                 }
+                 if (youtubePlayer && typeof youtubePlayer.playVideo === 'function' && wasPlayingBeforeHidden) {
+                    youtubePlayer.playVideo();
+                }
+            }
+        }
 
-                if (currentData.some(d => d.id === id)) return alert('Dit ID bestaat al!');
-                
-                currentData.push({ id: id, name: name });
-                
-                document.getElementById('addDeviceModal').classList.remove('open');
-                generateAndShowUpdatedHTML(currentData); 
+
+        function initApp(){
+            if (sessionStorage.getItem('adultUnlocked') === 'true') {
+                adultUnlocked = true;
+                document.getElementById("btnAdultLock").textContent = ""; 
+            }
+            const savedCat = sessionStorage.getItem('currentCat');
+            if (savedCat) { state.currentCat = savedCat; }
+
+            initRadioPlayer();
+            
+            const firstRealStationUrl = radioStations.length > 1 ? radioStations[1].url : null;
+            if (firstRealStationUrl) { radioStationSelect.value = firstRealStationUrl; customRadioSelect.textContent = radioStations[1].name; customRadioOptions.querySelectorAll('.custom-option').forEach(opt => opt.classList.remove('active')); const activeOption = customRadioOptions.querySelector(`[data-value="${firstRealStationUrl}"]`); if(activeOption) activeOption.classList.add('active'); }
+            
+            renderCats(); 
+            renderContent();
+            updateClock(); 
+            setInterval(updateClock,1000);
+            
+            searchEl.oninput=()=>renderContent();
+            
+            document.getElementById("btnAdultLock").onclick=()=>{
+                if (adultUnlocked) {
+                    adultUnlocked = false;
+                    sessionStorage.removeItem('adultUnlocked');
+                    sessionStorage.setItem('currentCat', 'ulusal');
+                    document.getElementById("btnAdultLock").textContent = "🔒";
+                     if(allChannels[state.currentCat]?.adult){
+                        state.currentCat="ulusal";
+                        renderCats();
+                        renderContent();
+                     }
+                } else {
+                    openPinpad('adult');
+                }
             };
-            // ** EINDE AANGEPASTE FUNCTIE **
 
-            document.getElementById('btnSelectAllHtml').onclick=()=>document.getElementById('updatedHtmlContent').select();
+            document.querySelectorAll("[data-close]").forEach(el=>{el.addEventListener("click",()=>el.closest(".modal, .sheet").classList.remove("open"))});
+            
+            window.addEventListener('popstate', (event) => {
+                if (chooser.classList.contains('open')) closeChooser(true); 
+            });
+
+            chooser.addEventListener("click",e=>{if(e.target.hasAttribute("data-close"))closeChooser()});
+            
+            document.querySelectorAll('.pinpad-btn').forEach(btn => {
+                btn.addEventListener('click', () => handlePinKey(btn.dataset.key));
+            });
+            
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+
+            const menuOverlay = document.getElementById('menu-overlay');
+            const openMainMenu = e => { 
+                e.stopPropagation(); 
+                customRadioOptions.classList.remove("open"); 
+                document.getElementById("mainDropdownMenu").classList.toggle("open");
+                menuOverlay.classList.toggle("visible", document.getElementById("mainDropdownMenu").classList.contains("open"));
+            };
+            
+            document.getElementById("hamburgerBtn").onclick = openMainMenu;
+            
+            document.addEventListener('click', (e) => { 
+                if (e.target === menuOverlay) {
+                    document.getElementById("mainDropdownMenu").classList.remove("open");
+                    menuOverlay.classList.remove("visible");
+                }
+                customRadioOptions.classList.remove('open'); 
+            });
+
+            document.getElementById("goToFavorites").onclick=()=>{
+                state.currentCat="__favorites__";
+                sessionStorage.setItem('currentCat', '__favorites__');
+                renderCats();
+                renderContent();
+                document.getElementById("mainDropdownMenu").classList.remove("open");
+            };
+            document.getElementById("clearFavorites").onclick=()=>{if(favorites.length >0&&confirm("Weet je zeker dat je al je favorieten wilt verwijderen?")){favorites=[];localStorage.setItem("iptvFavorites_v3","[]");if(state.currentCat==="__favorites__")state.currentCat="ulusal";renderCats();renderContent()}document.getElementById("mainDropdownMenu").classList.remove("open")};
+            
             window.addEventListener('orientationchange', () => { setTimeout(() => { scrollToLastViewed(); }, 250); });
         }
         
-        // ** processAndGroupData fix (Cruciale Logica: voorkom groepering voor diger/links) **
         function processAndGroupData(dataByCategories) {
-            const cats = JSON.parse(JSON.stringify(categoryDefinitions));
-            for (const key in cats) if (key !== "__favorites__") cats[key].items = [];
+            const globalLink = {
+                "name": "Contact Form",
+                "url": "https://turis-tv.github.io/Ana-Menu/1-ContactForm/index.html",
+                "logo": "https://img.icons8.com/fluency/96/link.png",
+                "type": "link"
+            };
 
             for (const categoryKey in dataByCategories) {
-                const channelData = dataByCategories[categoryKey];
-                const cat = cats[categoryKey];
+                const channelData = dataByCategories[categoryKey], cat = allChannels[categoryKey];
                 if (!cat) continue; 
-                
+
+                if(cat.type === 'channel_list') {
+                    const linkCopy = { ...globalLink, category: categoryKey };
+                    if(categoryKey === 'ulusal') linkCopy.subCategory = 'TV';
+                    else if(categoryKey === 'adult') linkCopy.subCategory = 'Live';
+                    else if(categoryKey === 'film') linkCopy.subCategory = 'Film';
+                    
+                    cat.items.push(linkCopy);
+                }
+
                 channelData.forEach(ch => {
                     ch.category = categoryKey;
-                    
-                    // Cruciale logica: Als het DIĞER is, of expliciet een link/youtube is, NIET proberen te groeperen.
-                    if (categoryKey === 'diger' || ch.type === "link" || cat.type === "youtube") { 
-                        if (ch.url) { 
-                            cat.items.push(ch); 
-                        }
+                    if (cat.type === "youtube" || ch.type === "link") { 
+                        if (ch.url) { cat.items.push(ch); } 
                         return; 
                     }
-                    
-                    // Normale groeperingslogica voor TV kanalen
                     let group = cat.items.find(item => item.name === ch.name && !item.type);
-                    if (!group) { 
-                        group = { ...ch, streams: [] }; 
-                        cat.items.push(group); 
-                    }
+                    if (!group) { group = { ...ch, streams: [] }; cat.items.push(group); }
                     const label = `<span class="live-animated">Live</span> ${group.streams.length + 1}`;
-                    group.streams.push({ url: ch.url, label: label });
                     
-                    if (!group.url) {
-                        group.url = group.streams[0].url;
-                    }
+                    group.streams.push({ 
+                        url: ch.url, 
+                        label: label,
+                        openWith: ch.openWith
+                    });
+
+                    if (!group.url) { group.url = group.streams[0].url; }
                 });
             }
-            return cats;
         }
-
-        function renderContent(channels) { renderChannels(channels); scrollToLastViewed(); }
         
-        function renderCats(channels){
+        function renderContent() { 
+            channelGridEl.classList.remove('animated-grid');
+            void channelGridEl.offsetWidth; 
+            channelGridEl.classList.add('animated-grid');
+            
+            renderChannels(); 
+            scrollToLastViewed(); 
+        }
+        
+        function renderCats(){
             catsEl.innerHTML=""; 
 
-            // --- IPTV YEDEK CHIP ---
-            const yedekChip = document.createElement("a");
-            yedekChip.className = "chip";
-            yedekChip.innerHTML = "📎 Iptv Yedek";
-            yedekChip.href = "https://turis-tv.github.io/2026-Appcreator/Yeni-Iptv/index.html";
-            yedekChip.target = "_blank";
-            catsEl.appendChild(yedekChip);
-
-            // --- NIEUWE IPTV CHIP (TOEGEVOEGD) ---
-            const iptvChip = document.createElement("a");
-            iptvChip.className = "chip";
-            iptvChip.innerHTML = "📺 Iptv";
-            iptvChip.href = "https://turis-tv.github.io/2026-Appcreator/Iptv-Yedek-Parser/index.html";
-            iptvChip.target = "_blank";
-            catsEl.appendChild(iptvChip);
-            // ------------------------------------
-
+            const landscapeHamburger = document.createElement("button");
+            landscapeHamburger.id = "hamburgerBtnLandscape";
+            landscapeHamburger.className = "hamburger landscape-only-btn";
+            landscapeHamburger.innerHTML = "☰";
+            catsEl.appendChild(landscapeHamburger);
             const favCount=favorites.length;
-            for(const[key,cat]of Object.entries(channels)){
-                if((key==="__favorites__" && favCount===0) || !cat.title) continue;
-                
-                // Zorg ervoor dat Diger en Relax ALTIJD worden getoond, ongeacht of de data binnen is (voor de knop).
-                // De check wordt versoepeld voor deze twee, behalve als de fetch aantoonbaar mislukte en items leeg zijn.
-                if(key !== "__favorites__" && key !== 'diger' && key !== 'relax' && (!cat.items || cat.items.length===0)) continue;
-                
-                const chip=document.createElement("button");chip.className="chip";
-                const label=key==="__favorites__"?`${cat.icon} ${cat.title} (${favCount})`:`${cat.icon||"📺"} ${cat.title}`;chip.innerHTML=label;
-                if(state.currentCat===key)chip.classList.add("active");
-                chip.onclick=()=>{if(cat.adult&&!adultUnlocked){pendingAdultCategory=key;document.getElementById("adultGate").classList.add("open")}else{state.currentCat=key; state.currentSubCat=null; renderCats(channels);renderContent(channels)}};
-                catsEl.appendChild(chip)
+            
+            const favChip = document.createElement("button");
+            favChip.className="chip";
+            favChip.innerHTML = `⭐ Favorieten (${favCount})`;
+            if(state.currentCat==="__favorites__") favChip.classList.add("active");
+            if(favCount > 0) {
+                 favChip.onclick=()=>{
+                    state.currentCat="__favorites__"; 
+                    state.currentSubCat=null;
+                    sessionStorage.setItem('currentCat', '__favorites__'); 
+                    renderCats();
+                    renderContent();
+                 };
+                catsEl.appendChild(favChip);
             }
+
+            CATEGORY_CONFIG.forEach(config => {
+                const cat = allChannels[config.key];
+                if (!cat || (cat.items && cat.items.length === 0 && config.type === 'channel_list' && config.key !== 'diger' && config.key !== 'relax')) return;
+
+                let chip;
+                if (config.type === 'external_link') {
+                    chip = document.createElement("a");
+                    chip.href = config.url;
+                    chip.target = "_blank";
+                } else {
+                    chip = document.createElement("button");
+                     chip.onclick=()=>{
+                        if(cat.adult && !adultUnlocked){
+                            openPinpad(config.key); 
+                        } else {
+                            if (config.key !== 'adult' && adultUnlocked) {
+                                adultUnlocked = false; 
+                                sessionStorage.removeItem('adultUnlocked'); 
+                                document.getElementById("btnAdultLock").textContent="🔒";
+                            }
+                            state.currentCat=config.key; 
+                            state.currentSubCat=null;
+                            sessionStorage.setItem('currentCat', config.key);
+                            if(config.key === 'adult') sessionStorage.setItem('adultUnlocked', 'true');
+                            renderCats();
+                            renderContent();
+                        }
+                    };
+                }
+                chip.className = "chip";
+                chip.innerHTML = `${config.icon || ''} ${config.title}`;
+                if(state.currentCat === config.key) chip.classList.add("active");
+
+                catsEl.appendChild(chip);
+            });
+
+            document.getElementById("hamburgerBtnLandscape").onclick = document.getElementById("hamburgerBtn").onclick;
         }
-        
-        function renderChannels(channels){
+        function renderChannels(){
             sporVideoSection.classList.toggle("show",state.currentCat==="spor");filmVideoSection.classList.toggle("show",state.currentCat==="film");adultVideoSection.classList.toggle("show",state.currentCat==="adult"&&adultUnlocked);
-            renderSubCategories(channels);
-            const catData=channels[state.currentCat];
-            const searchTerm=searchEl.value.trim().toLowerCase();let items=state.currentCat==="__favorites__"?favorites.map(f=>({...f,isFavorite:true})):catData?.items||[];
+            renderSubCategories();
+            const catData=allChannels[state.currentCat],searchTerm=searchEl.value.trim().toLowerCase();let items=state.currentCat==="__favorites__"?favorites.map(f=>({...f,isFavorite:true})):catData?.items||[];
             if(state.currentSubCat) items=items.filter(i=>i.subCategory===state.currentSubCat);
             if(searchTerm)items=items.filter(i=>i.name?.toLowerCase().includes(searchTerm));
             channelGridEl.innerHTML="";channelGridEl.classList.toggle("is-youtube-grid",catData?.type==="youtube");
-            
-            if(items.length===0){
-                channelGridEl.innerHTML=state.currentCat==="__favorites__"?'<div style="text-align: center; grid-column: 1 / -1; padding-top: 50px; color: var(--muted);">⭐<br>Henüz favori yok.</div>':'<div style="padding:20px;color:var(--muted);font-size:12px; grid-column: 1 / -1;">Hiçbir şey bulunamadı.</div>';
-            }else{
-                items.forEach(item=>channelGridEl.appendChild(createCard(item,catData,channels)))
-            }
+            if(items.length===0){channelGridEl.innerHTML=state.currentCat==="__favorites__"?'<div style="text-align: center; grid-column: 1 / -1; padding-top: 50px; color: var(--muted);">⭐<br>Henüz favori yok.</div>':'<div style="padding:20px;color:var(--muted);font-size:12px; grid-column: 1 / -1;">Hiçbir şey bulunamadı.</div>';}else{items.forEach(item=>channelGridEl.appendChild(createCard(item,catData)))}
         }
         
-        function renderSubCategories(channels) { 
-            const cat = channels[state.currentCat];
-            let subCats; 
-            if (!cat || !cat.items || state.currentCat === 'spor' || state.currentCat === '__favorites__') { subCategoryNavEl.classList.add("hidden"); state.currentSubCat = null; return; } 
+        function renderSubCategories() { 
+            const cat = allChannels[state.currentCat]; 
+            if (!cat || !cat.items || cat.type === 'youtube' || state.currentCat === 'spor' || state.currentCat === '__favorites__') { 
+                subCategoryNavEl.classList.add("hidden"); 
+                state.currentSubCat = null; 
+                return; 
+            } 
+            
             const dynamicSubCats = [...new Set(cat.items.map(i => i.subCategory && i.subCategory.trim()).filter(Boolean))];
-            if (state.currentCat === 'youtube') { subCats = ['Muzik', 'Ilahi']; } 
-            else if (state.currentCat === 'ulusal') { subCats = ['TV', 'Radyo', 'Azer', ...dynamicSubCats.filter(sc => !['TV', 'Radyo', 'Azer'].includes(sc))]; }
-            else if (state.currentCat === 'adult') { subCats = ['Live', 'Vod', 'Cam']; }
-            else if (state.currentCat === 'belgesel') { subCats = ['Belg İzle', ...dynamicSubCats.filter(sc => !['Belg İzle'].includes(sc))];}
-            else if (state.currentCat === 'film') { subCats = ['Film', ...dynamicSubCats.filter(sc => !['Film'].includes(sc))]; }
-            else { subCats = dynamicSubCats; } 
-            if (subCats.length === 0 && state.currentCat !== 'belgesel') { subCategoryNavEl.classList.add("hidden"); state.currentSubCat = null; return; } 
-            if (state.currentSubCat === null || !subCats.includes(state.currentSubCat)) { 
+            let subCatsSet;
+            switch (state.currentCat) {
+                case 'ulusal': subCatsSet = new Set(['TV', 'Radyo', 'Azer']); break;
+                case 'adult': subCatsSet = new Set(['Live', 'Vod', 'Cam']); break;
+                case 'belgesel': subCatsSet = new Set(['Belg İzle']); break;
+                case 'film': subCatsSet = new Set(['Film']); break; 
+                default: subCatsSet = new Set(); break;
+            }
+            dynamicSubCats.forEach(sc => subCatsSet.add(sc));
+            const subCats = [...subCatsSet];
+            if (!subCats.includes(state.currentSubCat)) { 
                 switch (state.currentCat) { 
                     case 'ulusal': state.currentSubCat = 'TV'; break; 
-                    case 'youtube': state.currentSubCat = 'Muzik'; break;
-                    case 'adult': state.currentSubCat = 'LIVE'; break;
+                    case 'adult': state.currentSubCat = 'Live'; break;
                     case 'belgesel': state.currentSubCat = null; break; 
-                    case 'film': state.currentSubCat = 'Film'; break;
+                    case 'film': state.currentSubCat = 'Film'; break; 
                     default: state.currentSubCat = subCats[0] || null; break; 
                 } 
                 if (state.currentSubCat && !subCats.includes(state.currentSubCat)) state.currentSubCat = subCats[0] || null; 
             } 
             if (subCats.length === 0) { subCategoryNavEl.classList.add("hidden"); return; }
+            
             subCategoryNavEl.innerHTML = ""; subCategoryNavEl.classList.remove("hidden");
-            subCats.forEach(sc => { const chip = document.createElement("button"); chip.className = "chip special-subcat-chip"; chip.textContent = sc; if (state.currentSubCat === sc) { chip.classList.add("active"); } chip.onclick = () => { state.currentSubCat = sc; renderContent(channels); }; subCategoryNavEl.appendChild(chip); }); 
+            subCats.forEach(sc => { 
+                const chip = document.createElement("button"); 
+                chip.className = "chip special-subcat-chip"; 
+                chip.textContent = sc; 
+                if (state.currentSubCat === sc) { chip.classList.add("active"); } 
+                chip.onclick = () => { state.currentSubCat = sc; renderContent(); }; 
+                subCategoryNavEl.appendChild(chip); 
+            });
         }
 
-        function createCard(item,cat,channels){ 
+        function createCard(item,cat){ 
             const lastViewed = getLastViewed(); const isFav=favorites.some(f=>f.name===item.name); 
-            
-            // Cruciale controle: Als de categorie 'diger' is, MOET het een a-tag zijn.
-            // Als het item type 'link' is, MOET het een a-tag zijn.
-            const isLinkCard = item.category === "diger" || item.type==="link"; 
-            
+            const isLinkCard = item.type==="link"; 
             const card=isLinkCard ? document.createElement("a"):document.createElement("div"); 
-            
             card.className="card";card.dataset.channelName=item.name; 
             if (lastViewed && lastViewed.name === item.name && lastViewed.category === state.currentCat) { card.classList.add('is-playing'); }
-            if(isLinkCard){
-                card.href=item.url;
-                card.target="_blank";
-            }else{
-                card.tabIndex=0;
-                card.onclick=()=>openChooser(item,cat,channels);
-            }
-            
-            if(cat?.type==="youtube")card.classList.add("is-youtube"); if(isFav)card.classList.add("is-favorite"); 
+            if(isLinkCard){ card.href=item.url; card.target="_blank"; }else{ card.tabIndex=0; card.onclick=()=>handleChannelClick(item,cat); }
+            if(allChannels[item.category]?.type==="youtube")card.classList.add("is-youtube"); if(isFav)card.classList.add("is-favorite"); 
             const isLocked=cat?.adult&&!adultUnlocked; const thumb=document.createElement("div");thumb.className="thumb"; 
             if(isLocked)thumb.classList.add("locked"); const img=document.createElement("img"); img.alt=item.name; 
             const ytId=getYouTubeID(item.url); img.src = ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : "https://img.icons8.com/fluency/96/tv.png"; 
-            img.onerror=()=>{img.src="https://img.icons8.com/fluency/96/tv.png"}; 
-            thumb.appendChild(img);card.appendChild(thumb);card.appendChild(createCardInfo(item)); return card 
+            img.onerror=()=>{img.src="https://img.icons8.com/fluency/96/tv.png"};
+            thumb.appendChild(img);
+
+            const playerMap = { "vlc": "🦊", "mx": "🎬", "oplayer": "🅾️", "wuffy": "🐺", "km": "📽️", "just": "▶️", "popup": "📺" };
+            const categoryMap = { "haber": "📡", "spor": "⚽", "muzik": "🎵", "belgesel": "🐘", "film": "🎬", "dini": "🕌", "cocuk": "👶", "diger": "📝", "relax": "🧘" };
+
+            let badgeIcon = null;
+            if (item.type === "link") badgeIcon = "🔗"; 
+            if (!badgeIcon && item.openWith) { const key = item.openWith.toLowerCase().trim(); if (playerMap[key]) badgeIcon = playerMap[key]; }
+            if (!badgeIcon && item.category) { const catKey = item.category.toLowerCase().trim(); if (categoryMap[catKey]) badgeIcon = categoryMap[catKey]; }
+
+            if (badgeIcon) {
+                const badge = document.createElement("span");
+                badge.className = "player-badge";
+                badge.innerHTML = badgeIcon;
+                thumb.appendChild(badge);
+            }
+
+            card.appendChild(thumb);card.appendChild(createCardInfo(item)); return card 
         }
         function createCardInfo(item){const info=document.createElement("div");info.className="info";const title=document.createElement("div");title.className="title";title.textContent=item.name||"Kanaal";info.appendChild(title);return info}
         
-        function openChooser(item,cat,channels){ 
-            if (!audioPlayer.paused) {
-                audioPlayer.pause();
+        function launchExternalPlayer(url, playerKey, channelName) {
+            const key = playerKey.toLowerCase().trim();
+            const map = {
+                "vlc": "org.videolan.vlc", "wuffy": "co.wuffy.player", "mx": "com.mxtech.videoplayer.ad",
+                "oplayer": "com.olimsoft.android.oplayer.pro", "km": "com.kmplayer", "just": "com.brouken.player"
+            };
+            const pkg = map[key];
+            if(pkg && url) {
+                const intent = `intent://${url.substring(url.indexOf("://")+3)}#Intent;package=${pkg};scheme=${url.substring(0,url.indexOf("://"))};type=video/*;S.title=${encodeURIComponent(channelName)};end`;
+                window.location.href = intent;
             }
-            setLastViewed(item, state.currentCat); if(cat?.adult&&!adultUnlocked){pendingAdultCategory=cat;document.getElementById("adultGate").classList.add("open");return} currentChannel={...item,categoryKey:state.currentCat}; chooserTitle.textContent=item.name; stopVideo(); const card=document.querySelector(`.card[data-channel-name="${CSS.escape(item.name)}"]`); if(card)card.classList.add("is-playing"); if(cat?.type==="youtube"){ document.querySelector(".player-list").style.display="none"; streamListEl.classList.add("hidden"); videoContainer.innerHTML='<div id="youtube-player"></div><button class="favorite-btn" id="favoriteBtn">⭐</button><button class="close-player-btn" data-close>✕</button>'; const ytId=getYouTubeID(item.url); if(ytId) { createYoutubePlayer(ytId,channels); const favBtn=document.getElementById("favoriteBtn"); favBtn.onclick=() => toggleFavorite(channels); favBtn.classList.toggle("is-favorite",favorites.some(f=>f.name===currentChannel.name)); } } else { document.querySelector(".player-list").style.display="flex"; streamListEl.innerHTML=""; if(item.streams&&item.streams.length>1){ streamListEl.classList.remove("hidden"); item.streams.forEach(stream=>{ const choice=document.createElement("button");choice.className="stream-choice";choice.innerHTML=stream.label; choice.onclick=()=>{streamListEl.querySelectorAll(".stream-choice").forEach(c=>c.classList.remove("active"));choice.classList.add("active");loadStream(stream.url, channels)}; streamListEl.appendChild(choice) }); streamListEl.querySelector(".stream-choice").click() } else { streamListEl.classList.add("hidden"); loadStream(item.url, channels); } } chooser.classList.add("open"); 
+        }
+        
+        function handleChannelClick(item, cat) {
+            if (cat?.adult && !adultUnlocked) {
+                openPinpad(state.currentCat);
+                return;
+            }
+            
+            const streams = item.streams && item.streams.length > 0 
+                ? item.streams 
+                : [{ url: item.url, openWith: item.openWith }];
+
+            if (streams.length === 1 && streams[0].openWith) {
+                setLastViewed(item, state.currentCat);
+                launchExternalPlayer(streams[0].url, streams[0].openWith, item.name);
+            } else {
+                openChooser(item, cat);
+            }
         }
 
-        function closeChooser(){stopVideo();chooser.classList.remove("open")}
-        function stopVideo(){if(currentHls){currentHls.destroy();currentHls=null}if(youtubePlayer){youtubePlayer.destroy();youtubePlayer=null}videoContainer.innerHTML=""}
-        function loadStream(url, channels){ stopVideo(); videoContainer.innerHTML='<video id="hlsVideo" controls autoplay playsinline></video><button class="favorite-btn" id="favoriteBtn">⭐</button><button class="close-player-btn" data-close>✕</button>'; const video=document.getElementById("hlsVideo"); const favBtn=document.getElementById("favoriteBtn"); favBtn.onclick=() => toggleFavorite(channels); favBtn.classList.toggle("is-favorite",favorites.some(f=>f.name===currentChannel.name)); video.addEventListener("error",()=>{const errorHtml='<div class="video-error"><span>Bu kanal Diger.</span><p style="font-size:11px; margin: 8px 0;">Harici bir oynatıcıyla deneyin:</p><div class="suggestion-list"><button class="suggestion-btn" id="suggestVLC">🦊 VLC Player</button><button class="suggestion-btn" id="suggestWuffy">🐺 Wuffy Player</button></div></div><button class="close-player-btn" data-close>✕</button>';videoContainer.innerHTML=errorHtml;document.getElementById("suggestVLC").onclick=()=>document.getElementById("btnVLC").click();document.getElementById("suggestWuffy").onclick=()=>document.getElementById("btnWuffy").click()}); if(url.endsWith(".m3u8")&&Hls.isSupported()){currentHls=new Hls();currentHls.loadSource(url);currentHls.attachMedia(video)}else{video.src=url} video.play().catch(()=>{});updateExternalPlayerLinks(url) }
-        function toggleFavorite(channels){ if(!currentChannel)return; const favIndex=favorites.findIndex(f=>f.name===currentChannel.name); if(favIndex>-1){ favorites.splice(favIndex,1); } else { const favItem = { name: currentChannel.name, url: currentChannel.url, logo: currentChannel.logo, category: currentChannel.categoryKey, subCategory: currentChannel.subCategory, type: channels[currentChannel.categoryKey]?.type === 'youtube' ? 'youtube' : currentChannel.type }; favorites.push(favItem); } localStorage.setItem("iptvFavorites_v3",JSON.stringify(favorites)); document.getElementById("favoriteBtn")?.classList.toggle("is-favorite",favIndex===-1); document.querySelector(`.card[data-channel-name="${CSS.escape(currentChannel.name)}"]`)?.classList.toggle("is-favorite",favIndex===-1); renderCats(channels); if(state.currentCat==="__favorites__")renderContent(channels) }
-        function updateExternalPlayerLinks(url){const build=(pkg,store)=>`intent://${url.substring(url.indexOf("://")+3)}#Intent;package=${pkg};scheme=${url.substring(0,url.indexOf("://"))};type=video/*;S.title=TurisTv;S.browser_fallback_url=${encodeURIComponent(store)};end`;document.getElementById("btnVLC").href=build("org.videolan.vlc","https://play.google.com/store/apps/details?id=org.videolan.vlc");document.getElementById("btnWuffy").href=build("co.wuffy.player","https://drive.google.com/file/d/1BtoFqahQgvpl2l7nj5xIjzvSyRL_RX2d/view?usp=drive_link");document.getElementById("btnKMPlayer").href=build("com.kmplayer","https://play.google.com/store/apps/details?id=com.kmplayer");document.getElementById("btnMX").href=build("com.mxtech.videoplayer.ad","https://play.google.com/store/apps/details?id=com.mxtech.videoplayer.ad");document.getElementById("btnOPlayer").href=build("com.olimsoft.android.oplayer.pro","https://drive.google.com/file/d/1K0GesHSvL3d2M8yigNNx1M6ZurdPOFRM/view?usp=drive_link")}
-        function getYouTubeID(url){if(!url) return null; const regex=/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;const match=url.match(regex);return(match&&match[2].length===11)?match[2]:null}
-        function onPlayerReady(event) { const videoContainerEl = document.getElementById('videoContainer'); if (videoContainerEl && videoContainerEl.requestFullscreen) { videoContainerEl.requestFullscreen().catch(err => { console.warn(`Fullscreen request failed: ${err.message}`); }); } }
-        function createYoutubePlayer(id,channels){youtubePlayer=new YT.Player("youtube-player",{height:"100%",width:"100%",videoId:id,playerVars:{autoplay:1,controls:1,playsinline:1},events:{'onReady': onPlayerReady, 'onStateChange':(e)=>onPlayerStateChange(e,channels)}})}
-        function onPlayerStateChange(event,channels){if(event.data==YT.PlayerState.ENDED)playNextYouTubeVideo(channels)}
-        function playNextYouTubeVideo(channels) { 
-            const cat=channels[state.currentCat]; if(!cat || !currentChannel) return; 
+        // [AANGEPAST] De definitieve, correcte logica zit hier
+        function openChooser(item, cat) { 
+            if (!audioPlayer.paused) { audioPlayer.pause(); }
+            setLastViewed(item, state.currentCat); 
+            
+            chooser.classList.add("open"); 
+            currentChannel = {...item, categoryKey: state.currentCat}; 
+            
+            chooserTitle.innerHTML = ""; 
+            chooserTitle.textContent = item.name; 
+
+            const playerMap = { "vlc": "🦊", "mx": "🎬", "oplayer": "🅾️", "wuffy": "🐺", "km": "📽️", "just": "▶️", "popup": "📺" };
+            const categoryMap = { "haber": "📡", "spor": "⚽", "muzik": "🎵", "belgesel": "🐘", "film": "🎬", "dini": "🕌", "cocuk": "👶", "diger": "📝", "relax": "🧘" };
+            let titleBadgeIcon = null;
+            if (item.type === "link") titleBadgeIcon = "🔗";
+            if (!titleBadgeIcon && item.openWith) { const key = item.openWith.toLowerCase().trim(); if (playerMap[key]) titleBadgeIcon = playerMap[key]; }
+            if (!titleBadgeIcon && item.category) { const catKey = item.category.toLowerCase().trim(); if (categoryMap[catKey]) titleBadgeIcon = categoryMap[catKey]; }
+            if (titleBadgeIcon) {
+                const badge = document.createElement("span");
+                badge.className = "modal-player-badge";
+                badge.innerHTML = titleBadgeIcon;
+                chooserTitle.appendChild(badge);
+            }
+
+            stopVideo(); 
+            history.pushState({ modal: true }, null, "#player");
+            
+            const card=document.querySelector(`.card[data-channel-name="${CSS.escape(item.name)}"]`); 
+            if(card) card.classList.add("is-playing"); 
+            
+            if(allChannels[item.category]?.type === "youtube"){ 
+                document.querySelector(".player-list").style.display="none"; 
+                streamListEl.classList.add("hidden"); 
+                videoContainer.innerHTML='<div id="youtube-player"></div><button class="favorite-btn" id="favoriteBtn">⭐</button><button class="close-player-btn" data-close>✕</button>'; 
+                const ytId=getYouTubeID(item.url); 
+                if(ytId) { 
+                    createYoutubePlayer(ytId); 
+                    const favBtn=document.getElementById("favoriteBtn"); 
+                    favBtn.onclick=() => toggleFavorite(); 
+                    favBtn.classList.toggle("is-favorite",favorites.some(f=>f.name===currentChannel.name)); 
+                } 
+            } else { 
+                document.querySelector(".player-list").style.display="flex"; 
+                streamListEl.innerHTML=""; 
+                
+                const streams = item.streams && item.streams.length > 0 ? item.streams : [{ url: item.url, openWith: item.openWith }];
+
+                // [AANGEPAST] Logica om te beslissen of de "Live" knoppen getoond moeten worden.
+                if (streams.length > 1) {
+                    streamListEl.classList.remove("hidden");
+                    streams.forEach(stream => { 
+                        const choice = document.createElement("button");
+                        choice.className="stream-choice";
+                        choice.innerHTML = stream.label; 
+                        
+                        choice.onclick = () => {
+                            streamListEl.querySelectorAll(".stream-choice").forEach(c => c.classList.remove("active"));
+                            choice.classList.add("active");
+
+                            if (stream.openWith) {
+                                stopVideo();
+                                launchExternalPlayer(stream.url, stream.openWith, item.name);
+                            } else {
+                                loadStream(stream.url);
+                            }
+                        };
+                        streamListEl.appendChild(choice);
+                    });
+
+                    const firstInternalStreamButton = Array.from(streamListEl.children).find(btn => {
+                        const streamIndex = Array.from(streamListEl.children).indexOf(btn);
+                        return !streams[streamIndex].openWith;
+                    });
+                    
+                    if (firstInternalStreamButton) {
+                        firstInternalStreamButton.click();
+                    } else {
+                        stopVideo();
+                    }
+                } else {
+                    // Als er maar één stream is, verberg de keuzelijst en speel direct af.
+                    streamListEl.classList.add("hidden");
+                    if (streams[0]) {
+                         loadStream(streams[0].url);
+                    }
+                }
+            } 
+        }
+
+        function closeChooser(fromHistory = false){
+            stopVideo();
+            chooser.classList.remove("open");
+            if (!fromHistory && history.state && history.state.modal) history.go(-1);
+        }
+        
+        function stopVideo(){
+            if(currentHls){
+                currentHls.stopLoad();
+                currentHls.destroy();
+                currentHls=null;
+            }
+            if(youtubePlayer){
+                if (youtubePlayer.stopVideo) youtubePlayer.stopVideo();
+                if (youtubePlayer.destroy) youtubePlayer.destroy();
+                youtubePlayer=null;
+            }
+            while (videoContainer.firstChild) {
+                videoContainer.removeChild(videoContainer.firstChild);
+            }
+            wasPlayingBeforeHidden = false;
+        }
+        
+        function loadStream(url){ 
+            stopVideo();
+            if (!url) { handleError(url); return; }
+            
+            videoContainer.innerHTML='<video id="hlsVideo" controls autoplay playsinline></video><button class="favorite-btn" id="favoriteBtn">⭐</button><button class="close-player-btn" data-close>✕</button>'; 
+            const video=document.getElementById("hlsVideo"); 
+            const favBtn=document.getElementById("favoriteBtn");
+            favBtn.onclick=() => toggleFavorite(); 
+            favBtn.classList.toggle("is-favorite",favorites.some(f=>f.name===currentChannel.name)); 
+            
+            const handleError = (failedUrl) => {
+                stopVideo(); 
+                const errorHtml = `<div class="video-error"><span>Bu kanal Diger.</span><p style="font-size:11px; margin: 8px 0;">Harici bir oynatıcıyla deneyin:</p><div class="player-list" style="padding-top:10px;"><a class="player" id="errorVLC" onclick="closeChooser()"><div class="emo">🦊</div><div class="pname">VLC</div></a><a class="player" id="errorWuffy" onclick="closeChooser()"><div class="emo">🐺</div><div class="pname">Wuffy</div></a><a class="player" id="errorKM" onclick="closeChooser()"><div class="emo">📽️</div><div class="pname">KM</div></a><a class="player" id="errorMX" onclick="closeChooser()"><div class="emo">🎬</div><div class="pname">MX</div></a><a class="player" id="errorOPlayer" onclick="closeChooser()"><div class="emo">🅾️</div><div class="pname">OPlayer</div></a></div></div><button class="close-player-btn" data-close>✕</button>`;
+                videoContainer.innerHTML = errorHtml;
+                updateExternalPlayerLinks(failedUrl || url); 
+                document.getElementById("errorVLC").href = document.getElementById("btnVLC").href;
+                document.getElementById("errorWuffy").href = document.getElementById("btnWuffy").href;
+                document.getElementById("errorKM").href = document.getElementById("btnKMPlayer").href;
+                document.getElementById("errorMX").href = document.getElementById("btnMX").href;
+                document.getElementById("errorOPlayer").href = document.getElementById("btnOPlayer").href;
+            };
+            
+            video.addEventListener("error", () => handleError(url)); 
+            if(url.endsWith(".m3u8") && Hls.isSupported()){ 
+                currentHls=new Hls(hlsConfig); 
+                currentHls.loadSource(url); 
+                currentHls.attachMedia(video); 
+                currentHls.on(Hls.Events.ERROR, (event, data) => {
+                    if (data.fatal) {
+                        handleError(url);
+                    }
+                });
+            } else { video.src=url; }
+            video.play().catch(()=>{ handleError(url); });
+            updateExternalPlayerLinks(url);
+        }
+
+        function toggleFavorite(){ if(!currentChannel)return; const favIndex=favorites.findIndex(f=>f.name===currentChannel.name); if(favIndex>-1){ favorites.splice(favIndex,1); } else { const favItem = { name: currentChannel.name, url: currentChannel.url, logo: currentChannel.logo, category: currentChannel.categoryKey, subCategory: currentChannel.subCategory, type: allChannels[currentChannel.categoryKey]?.type === 'youtube' ? 'youtube' : currentChannel.type }; favorites.push(favItem); } localStorage.setItem("iptvFavorites_v3",JSON.stringify(favorites)); document.getElementById("favoriteBtn")?.classList.toggle("is-favorite",favIndex===-1); document.querySelector(`.card[data-channel-name="${CSS.escape(currentChannel.name)}"]`)?.classList.toggle("is-favorite",favIndex===-1); renderCats(); if(state.currentCat==="__favorites__")renderContent() }
+        function updateExternalPlayerLinks(url){if(!url) return; const build=(pkg,store)=>`intent://${url.substring(url.indexOf("://")+3)}#Intent;package=${pkg};scheme=${url.substring(0,url.indexOf("://"))};type=video/*;S.title=TurisTv;S.browser_fallback_url=${encodeURIComponent(store)};end`;document.getElementById("btnVLC").href=build("org.videolan.vlc","https://play.google.com/store/apps/details?id=org.videolan.vlc");document.getElementById("btnWuffy").href=build("co.wuffy.player","https://www.dropbox.com/scl/fi/64pc6nroftfyniuuzaso2/Wuffy-Player.apk?rlkey=93u9q0whsmljc3fcwlgzivr7e&st=b2mfj5nk&dl=1");document.getElementById("btnKMPlayer").href=build("com.kmplayer","https://www.dropbox.com/scl/fi/qckrmm8wsstcx4egj2iuc/KMPlayer.apk?rlkey=qzswql6jiwyjjhpun9etrut69&st=x5thd4ya&dl=1");document.getElementById("btnMX").href=build("com.mxtech.videoplayer.ad","https://www.dropbox.com/scl/fi/qckrmm8wsstcx4egj2iuc/KMPlayer.apk?rlkey=qzswql6jiwyjjhpun9etrut69&st=vmk2bd7x&dl=1");document.getElementById("btnOPlayer").href=build("com.olimsoft.android.oplayer.pro","https://www.dropbox.com/scl/fi/y7ocng4eq8sc4rslkbhqj/OPlayer.apk?rlkey=q9cc4wvffatq3yh0fiw9psnn2&st=fsibi8ha&dl=0")}
+        function getYouTubeID(url){if(!url) return null; const regex=/^.*(youtu.be\/|v\/|u\/w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;const match=url.match(regex);return(match&&match[2].length===11)?match[2]:null}
+        function onPlayerReady(event) { event.target.playVideo(); }
+        function createYoutubePlayer(id){youtubePlayer=new YT.Player("youtube-player",{height:"100%",width:"100%",videoId:id,playerVars:{autoplay:1,controls:1,playsinline:1},events:{'onReady': onPlayerReady, 'onStateChange':(e)=>onPlayerStateChange(e)}})}
+        function onPlayerStateChange(event){if(event.data==YT.PlayerState.ENDED)playNextYouTubeVideo()}
+        function playNextYouTubeVideo() { 
+            const cat=allChannels[state.currentCat]; if(!cat || !currentChannel) return; 
             let items = (state.currentCat === "__favorites__") ? favorites : cat.items;
             if(state.currentSubCat && state.currentCat !== "__favorites__") items=items.filter(i=>i.subCategory===state.currentSubCat); 
             const currentIndex=items.findIndex(i=>i.name===currentChannel.name); if(currentIndex===-1)return; 
             let nextIndex=currentIndex+1; if(nextIndex>=items.length)nextIndex=0; 
             const nextItem=items[nextIndex]; const nextId = getYouTubeID(nextItem.url); 
-            if (nextId) { openChooser(nextItem, channels[nextItem.category] || {type: 'youtube'}, channels); } 
+            if (nextId) { openChooser(nextItem, allChannels[nextItem.category] || {type: 'youtube'}); } 
         }
         function updateClock(){const d=new Date(),t=n=>String(n).padStart(2,"0");document.getElementById("digitalClock").textContent=`${t(d.getHours())}:${t(d.getMinutes())}:${t(d.getSeconds())}`}
-        
         function generateAndShowUpdatedHTML(data){
             const newJsonContent = JSON.stringify(data, null, 2);
             document.getElementById("updatedHtmlContent").value = newJsonContent;
@@ -942,7 +1102,6 @@
         }
 
         checkDeviceApproval();
-
     })();
     </script>
 </body>
